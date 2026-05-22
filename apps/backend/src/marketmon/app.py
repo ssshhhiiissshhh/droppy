@@ -5,6 +5,9 @@ import asyncio
 import sentry_sdk
 import structlog
 import uvicorn
+from aiogram import BaseMiddleware
+from aiogram.exceptions import TelegramUnauthorizedError
+from aiogram.types import TelegramObject, Update
 
 from marketmon.api.main import create_app
 from marketmon.bot.main import create_bot, create_dispatcher
@@ -12,17 +15,57 @@ from marketmon.config import settings
 from marketmon.logging import setup_logging
 from marketmon.worker.runner import create_scheduler
 
+log = structlog.get_logger("app")
+
+
+class LogUpdatesMiddleware(BaseMiddleware):
+    """Логирует каждый входящий апдейт от Telegram, чтобы видеть что бот их получает."""
+
+    async def __call__(self, handler, event: TelegramObject, data: dict):
+        if isinstance(event, Update):
+            kind = "message" if event.message else event.event_type
+            text = event.message.text if event.message else None
+            from_user = (
+                event.message.from_user.username if event.message and event.message.from_user else None
+            )
+            log.info("tg_update", kind=kind, from_user=from_user, text=text)
+        return await handler(event, data)
+
 
 async def main() -> None:
     setup_logging()
-    logger = structlog.get_logger("app")
 
     if settings.sentry_dsn:
         sentry_sdk.init(dsn=settings.sentry_dsn, environment=settings.env)
-        logger.info("sentry_initialized")
+        log.info("sentry_initialized")
 
     bot = create_bot()
+
+    # Pre-flight: валидируем токен и сбрасываем возможный webhook,
+    # иначе getUpdates будет молчать пока webhook включён.
+    try:
+        me = await bot.get_me()
+    except TelegramUnauthorizedError:
+        log.error("bot_token_invalid")
+        raise SystemExit(
+            "BOT_TOKEN недействителен. Проверь .env — токен должен быть свежим из @BotFather "
+            "без кавычек."
+        ) from None
+
+    log.info("bot_authenticated", username=me.username, first_name=me.first_name, id=me.id)
+
+    webhook = await bot.get_webhook_info()
+    if webhook.url:
+        log.warning("webhook_found_clearing", url=webhook.url)
+        await bot.delete_webhook(drop_pending_updates=True)
+    else:
+        # Всё равно сбрасываем pending — на случай если кто-то их забрал недавно
+        await bot.delete_webhook(drop_pending_updates=True)
+    log.info("polling_ready")
+
     dispatcher = create_dispatcher()
+    dispatcher.update.outer_middleware(LogUpdatesMiddleware())
+
     scheduler = create_scheduler(bot)
     api = create_app()
 
@@ -35,11 +78,12 @@ async def main() -> None:
     )
     api_server = uvicorn.Server(api_config)
 
-    logger.info(
+    log.info(
         "starting",
         env=settings.env,
         api_port=settings.api_port,
         poll_interval=settings.wb_poll_interval_minutes,
+        bot_username=me.username,
     )
 
     scheduler.start()
