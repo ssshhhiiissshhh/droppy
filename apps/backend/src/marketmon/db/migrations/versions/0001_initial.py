@@ -39,9 +39,7 @@ def upgrade() -> None:
             server_default=sa.func.now(),
         ),
         sa.PrimaryKeyConstraint("telegram_id"),
-        sa.ForeignKeyConstraint(
-            ["referred_by"], ["users.telegram_id"], ondelete="SET NULL"
-        ),
+        sa.ForeignKeyConstraint(["referred_by"], ["users.telegram_id"], ondelete="SET NULL"),
     )
     op.create_index("idx_users_referred_by", "users", ["referred_by"])
 
@@ -62,9 +60,7 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("wb_article"),
     )
-    op.create_index(
-        "idx_products_last_checked", "products", ["last_checked_at"]
-    )
+    op.create_index("idx_products_last_checked", "products", ["last_checked_at"])
 
     op.create_table(
         "subscriptions",
@@ -72,12 +68,8 @@ def upgrade() -> None:
         sa.Column("product_id", sa.BigInteger(), nullable=False),
         sa.Column("added_price", sa.Integer(), nullable=False),
         sa.Column("target_price", sa.Integer(), nullable=True),
-        sa.Column(
-            "notify_on", sa.String(length=32), nullable=False, server_default="any_drop"
-        ),
-        sa.Column(
-            "paused", sa.Boolean(), nullable=False, server_default=sa.false()
-        ),
+        sa.Column("notify_on", sa.String(length=32), nullable=False, server_default="any_drop"),
+        sa.Column("paused", sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.Column(
             "added_at",
             sa.DateTime(timezone=True),
@@ -85,12 +77,8 @@ def upgrade() -> None:
             server_default=sa.func.now(),
         ),
         sa.PrimaryKeyConstraint("user_id", "product_id"),
-        sa.ForeignKeyConstraint(
-            ["user_id"], ["users.telegram_id"], ondelete="CASCADE"
-        ),
-        sa.ForeignKeyConstraint(
-            ["product_id"], ["products.wb_article"], ondelete="CASCADE"
-        ),
+        sa.ForeignKeyConstraint(["user_id"], ["users.telegram_id"], ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(["product_id"], ["products.wb_article"], ondelete="CASCADE"),
     )
     op.create_index("idx_subs_product", "subscriptions", ["product_id"])
 
@@ -101,9 +89,7 @@ def upgrade() -> None:
         sa.Column("price", sa.Integer(), nullable=False),
         sa.Column("in_stock", sa.Boolean(), nullable=False),
         sa.PrimaryKeyConstraint("product_id", "observed_at"),
-        sa.ForeignKeyConstraint(
-            ["product_id"], ["products.wb_article"], ondelete="CASCADE"
-        ),
+        sa.ForeignKeyConstraint(["product_id"], ["products.wb_article"], ondelete="CASCADE"),
     )
 
     op.create_table(

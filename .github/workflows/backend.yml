@@ -13,6 +13,8 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      BOT_TOKEN: ci-stub-token
     defaults:
       run:
         working-directory: apps/backend
@@ -21,13 +23,12 @@ jobs:
       - uses: astral-sh/setup-uv@v4
         with:
           python-version: "3.12"
-      - name: Install deps
-        run: uv sync
-      - name: Lint
-        run: |
-          uv run ruff check .
-          uv run ruff format --check .
-      - name: Tests
-        env:
-          BOT_TOKEN: ci-stub-token
+          enable-cache: true
+      - name: Install deps (including dev group)
+        run: uv sync --all-groups
+      - name: Ruff check
+        run: uv run ruff check .
+      - name: Ruff format
+        run: uv run ruff format --check .
+      - name: Pytest
         run: uv run pytest -v
