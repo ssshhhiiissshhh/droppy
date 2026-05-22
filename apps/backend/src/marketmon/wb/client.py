@@ -11,7 +11,7 @@ from marketmon.config import settings
 
 logger = structlog.get_logger(__name__)
 
-CARD_DETAIL_URL = "https://card.wb.ru/cards/detail"
+CARD_DETAIL_URL = "https://card.wb.ru/cards/v4/detail"
 # История цен. Первый рабочий из двух вариантов — используем basket-NN.wbbasket.ru,
 # fallback на старый wbx-content-v2.
 # Префикс basket вычисляется детерминированно из артикула.
@@ -128,7 +128,9 @@ class WBClient:
         response.raise_for_status()
         payload = response.json()
 
-        products = payload.get("data", {}).get("products", [])
+        # v4 кладёт products в корень, у v1/v2 раньше было payload["data"]["products"].
+        # На всякий случай поддерживаем оба варианта, если WB снова поменяют формат.
+        products = payload.get("products") or payload.get("data", {}).get("products", [])
         return [self._parse_card(p) for p in products]
 
     async def fetch_price_history(self, article: int) -> list[PricePoint]:
@@ -160,11 +162,17 @@ class WBClient:
     @staticmethod
     def _parse_card(raw: dict[str, Any]) -> CardInfo:
         sizes = raw.get("sizes") or []
-        # Цена приходит в копейках уже (price.RUB или внутри sizes[0].price.total)
+        # Цена в копейках. В v4 актуальная цена — sizes[N].price.product (то что платит покупатель).
+        # basic — цена до скидки. Старые версии API использовали price.total — поддерживаем как fallback.
         price: int | None = None
         in_stock = False
         for size in sizes:
-            size_price = (size.get("price") or {}).get("total")
+            size_price_block = size.get("price") or {}
+            size_price = (
+                size_price_block.get("product")
+                or size_price_block.get("total")
+                or size_price_block.get("RUB")
+            )
             if size_price:
                 price = int(size_price) if price is None else min(price, int(size_price))
             for stock in size.get("stocks") or []:
