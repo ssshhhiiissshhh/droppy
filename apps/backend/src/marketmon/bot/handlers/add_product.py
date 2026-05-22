@@ -18,8 +18,7 @@ async def handle_text(message: Message) -> None:
     article = extract_article_from_input(message.text or "")
     if not article:
         await message.reply(
-            "Не похоже на товар Wildberries. "
-            "Пришли ссылку на товар или его артикул (только число)."
+            "Не похоже на товар Wildberries. Пришли ссылку на товар или его артикул (только число)."
         )
         return
 

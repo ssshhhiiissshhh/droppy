@@ -1,6 +1,6 @@
 """Периодические задачи: опрос цен и рассылка уведомлений."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import structlog
 from aiogram import Bot
@@ -22,12 +22,16 @@ async def poll_prices_job(bot: Bot) -> None:
     """Опросить N самых "старых" товаров на WB и обновить их состояние."""
     async with get_session() as session:
         stale = (
-            await session.execute(
-                select(Product)
-                .order_by(Product.last_checked_at.asc().nulls_first())
-                .limit(settings.wb_batch_size)
+            (
+                await session.execute(
+                    select(Product)
+                    .order_by(Product.last_checked_at.asc().nulls_first())
+                    .limit(settings.wb_batch_size)
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
 
     if not stale:
         logger.debug("poll_prices_no_products")
@@ -40,7 +44,7 @@ async def poll_prices_job(bot: Bot) -> None:
         cards = await wb.fetch_cards(articles)
 
     cards_by_article = {c.article: c for c in cards}
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     for product in stale:
         card = cards_by_article.get(product.wb_article)
@@ -76,14 +80,17 @@ async def poll_prices_job(bot: Bot) -> None:
             # Найдём всех подписчиков и обработаем
             if price_changed or stock_changed:
                 subs = (
-                    await session.execute(
-                        select(Subscription)
-                        .where(
-                            Subscription.product_id == product.wb_article,
-                            Subscription.paused.is_(False),
+                    (
+                        await session.execute(
+                            select(Subscription).where(
+                                Subscription.product_id == product.wb_article,
+                                Subscription.paused.is_(False),
+                            )
                         )
                     )
-                ).scalars().all()
+                    .scalars()
+                    .all()
+                )
 
                 for sub in subs:
                     decision = evaluate_price_change(sub, card.price, old_price)
@@ -114,10 +121,7 @@ async def _send_alert(
     """Отправить уведомление + записать в alerts_log."""
     if alert_type == "price_drop":
         price_str = f"{triggered_price / 100:,.0f} ₽".replace(",", " ")
-        text = (
-            f"📉 <b>{product.name}</b>\n"
-            f"Цена упала до <b>{price_str}</b>"
-        )
+        text = f"📉 <b>{product.name}</b>\nЦена упала до <b>{price_str}</b>"
     elif alert_type == "back_in_stock":
         text = f"✅ <b>{product.name}</b> снова в наличии"
     else:
@@ -125,7 +129,7 @@ async def _send_alert(
 
     try:
         await bot.send_message(sub.user_id, text)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.warning("alert_send_failed", user_id=sub.user_id, error=str(exc))
         return
 

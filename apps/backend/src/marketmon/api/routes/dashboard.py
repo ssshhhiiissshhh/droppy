@@ -1,12 +1,12 @@
 """Дашборд: сводные метрики и недавние изменения по подпискам юзера."""
 
+from fastapi import APIRouter
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from marketmon.api.deps import CurrentUserId, DBSession
 from marketmon.db.models import Product, Subscription, User
-from fastapi import APIRouter
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
@@ -28,11 +28,12 @@ async def get_dashboard(
     from marketmon.config import settings
 
     # Сколько отслеживается
-    tracked = await session.scalar(
-        select(func.count())
-        .select_from(Subscription)
-        .where(Subscription.user_id == user_id)
-    ) or 0
+    tracked = (
+        await session.scalar(
+            select(func.count()).select_from(Subscription).where(Subscription.user_id == user_id)
+        )
+        or 0
+    )
 
     # Сколько сэкономлено: сумма (added_price - last_price), где last_price < added_price
     saved_query = (
@@ -47,14 +48,15 @@ async def get_dashboard(
     saved = await session.scalar(saved_query) or 0
 
     # Рефералы
-    referrals = await session.scalar(
-        select(func.count()).select_from(User).where(User.referred_by == user_id)
-    ) or 0
+    referrals = (
+        await session.scalar(
+            select(func.count()).select_from(User).where(User.referred_by == user_id)
+        )
+        or 0
+    )
 
     # Слоты
-    bonus = await session.scalar(
-        select(User.slot_bonus).where(User.telegram_id == user_id)
-    ) or 0
+    bonus = await session.scalar(select(User.slot_bonus).where(User.telegram_id == user_id)) or 0
     limit = settings.free_tier_slots + bonus
 
     return DashboardResponse(

@@ -51,7 +51,10 @@ select = [
     "RUF", # ruff
 ]
 ignore = [
-    "E501",  # line too long (formatter handles it)
+    "E501",    # line too long (formatter handles it)
+    "RUF001",  # ambiguous unicode chars в строках — у нас русский текст
+    "RUF002",  # ambiguous unicode chars в docstrings
+    "RUF003",  # ambiguous unicode chars в комментариях
 ]
 
 [tool.pytest.ini_options]

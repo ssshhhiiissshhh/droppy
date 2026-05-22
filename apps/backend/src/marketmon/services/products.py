@@ -1,6 +1,6 @@
 """Бизнес-логика по товарам: создание из WB-данных, обновление, история."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -12,7 +12,7 @@ from marketmon.wb.client import CardInfo, PricePoint
 
 async def upsert_product(session: AsyncSession, card: CardInfo) -> Product:
     """Создать или обновить запись о товаре по данным с card.wb.ru."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     stmt = (
         insert(Product)
         .values(
@@ -56,14 +56,16 @@ async def bulk_insert_history(
     rows = [
         {
             "product_id": product_id,
-            "observed_at": datetime.fromtimestamp(p.timestamp_unix, tz=timezone.utc),
+            "observed_at": datetime.fromtimestamp(p.timestamp_unix, tz=UTC),
             "price": p.price,
             "in_stock": in_stock,
         }
         for p in points
     ]
-    stmt = insert(PriceHistory).values(rows).on_conflict_do_nothing(
-        index_elements=["product_id", "observed_at"]
+    stmt = (
+        insert(PriceHistory)
+        .values(rows)
+        .on_conflict_do_nothing(index_elements=["product_id", "observed_at"])
     )
     result = await session.execute(stmt)
     return result.rowcount or 0

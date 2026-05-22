@@ -15,7 +15,9 @@ CARD_DETAIL_URL = "https://card.wb.ru/cards/detail"
 # История цен. Первый рабочий из двух вариантов — используем basket-NN.wbbasket.ru,
 # fallback на старый wbx-content-v2.
 # Префикс basket вычисляется детерминированно из артикула.
-HISTORY_URL_NEW = "https://basket-{basket}.wbbasket.ru/vol{vol}/part{part}/{article}/info/price-history.json"
+HISTORY_URL_NEW = (
+    "https://basket-{basket}.wbbasket.ru/vol{vol}/part{part}/{article}/info/price-history.json"
+)
 HISTORY_URL_FALLBACK = "https://wbx-content-v2.wbstatic.net/price-history/{article}.json"
 
 

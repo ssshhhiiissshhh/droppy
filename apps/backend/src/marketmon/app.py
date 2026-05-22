@@ -36,7 +36,9 @@ async def main() -> None:
     api_server = uvicorn.Server(api_config)
 
     logger.info(
-        "starting", env=settings.env, api_port=settings.api_port,
+        "starting",
+        env=settings.env,
+        api_port=settings.api_port,
         poll_interval=settings.wb_poll_interval_minutes,
     )
 

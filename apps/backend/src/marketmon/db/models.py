@@ -53,9 +53,7 @@ class Product(Base):
     image_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     last_price: Mapped[int | None] = mapped_column(Integer, nullable=True)  # копейки
     last_in_stock: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
-    last_checked_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -107,9 +105,7 @@ class PriceHistory(Base):
         ForeignKey("products.wb_article", ondelete="CASCADE"),
         primary_key=True,
     )
-    observed_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), primary_key=True
-    )
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
     price: Mapped[int] = mapped_column(Integer, nullable=False)  # копейки
     in_stock: Mapped[bool] = mapped_column(Boolean, nullable=False)
 
@@ -126,6 +122,4 @@ class AlertLog(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
 
-    __table_args__ = (
-        Index("idx_alerts_user_product", "user_id", "product_id", "sent_at"),
-    )
+    __table_args__ = (Index("idx_alerts_user_product", "user_id", "product_id", "sent_at"),)

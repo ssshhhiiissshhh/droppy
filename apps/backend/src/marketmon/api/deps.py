@@ -56,7 +56,9 @@ async def get_current_user_id(
 ) -> int:
     """Извлечь telegram_id из заголовка `Authorization: tma <initData>`."""
     if not authorization or not authorization.lower().startswith("tma "):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Expected 'Authorization: tma <initData>'")
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED, "Expected 'Authorization: tma <initData>'"
+        )
 
     init_data = authorization[4:].strip()
     parsed = verify_init_data(init_data, settings.bot_token)

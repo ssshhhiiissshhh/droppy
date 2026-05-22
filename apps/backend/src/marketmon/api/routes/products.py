@@ -1,6 +1,6 @@
 """Эндпоинты по товарам и истории цен."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel
@@ -75,7 +75,7 @@ async def get_product_history(
     if own is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Product not tracked by user")
 
-    since = datetime.now(timezone.utc) - timedelta(days=max(1, range_days))
+    since = datetime.now(UTC) - timedelta(days=max(1, range_days))
     stmt = (
         select(PriceHistory)
         .where(PriceHistory.product_id == article, PriceHistory.observed_at >= since)
@@ -83,6 +83,5 @@ async def get_product_history(
     )
     rows = (await session.execute(stmt)).scalars().all()
     return [
-        PricePointResp(observed_at=r.observed_at, price=r.price, in_stock=r.in_stock)
-        for r in rows
+        PricePointResp(observed_at=r.observed_at, price=r.price, in_stock=r.in_stock) for r in rows
     ]

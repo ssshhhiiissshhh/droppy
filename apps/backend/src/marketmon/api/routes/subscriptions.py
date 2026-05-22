@@ -70,9 +70,7 @@ async def add_subscription(
 ) -> SubscriptionItem:
     if not await subs_svc.can_add_more(session, user_id):
         limit = await subs_svc.get_user_slot_limit(session, user_id)
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN, f"Slot limit reached ({limit})"
-        )
+        raise HTTPException(status.HTTP_403_FORBIDDEN, f"Slot limit reached ({limit})")
 
     # Подтягиваем товар с WB
     async with WBClient() as wb:
