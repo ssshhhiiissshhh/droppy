@@ -1,0 +1,62 @@
+---
+import Layout from "../layouts/Layout.astro";
+
+// TODO: заменить на реальный bot username после регистрации
+const BOT_LINK = "https://t.me/droppy_bot";
+---
+
+<Layout>
+  <main class="max-w-3xl mx-auto px-6 py-16 space-y-16">
+    <section class="text-center space-y-6">
+      <h1 class="text-5xl font-bold tracking-tight">Droppy</h1>
+      <p class="text-xl text-zinc-600 max-w-xl mx-auto">
+        Следит за ценами на Wildberries и пишет, когда цена упала.
+        Внутри Telegram, без установки приложения.
+      </p>
+      <a
+        href={BOT_LINK}
+        class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-zinc-900 text-white font-medium hover:bg-zinc-800 transition"
+      >
+        Открыть в Telegram →
+      </a>
+    </section>
+
+    <section class="grid sm:grid-cols-3 gap-6">
+      <div class="space-y-2">
+        <div class="text-2xl">📉</div>
+        <h3 class="font-semibold">Уведомления о падении</h3>
+        <p class="text-sm text-zinc-600">
+          Пришлём в Telegram, когда цена упадёт ниже желаемой.
+        </p>
+      </div>
+      <div class="space-y-2">
+        <div class="text-2xl">📊</div>
+        <h3 class="font-semibold">История с самого начала</h3>
+        <p class="text-sm text-zinc-600">
+          Подтягиваем график цены за всё время — увидите настоящий минимум.
+        </p>
+      </div>
+      <div class="space-y-2">
+        <div class="text-2xl">🎁</div>
+        <h3 class="font-semibold">Просто переслать ссылку</h3>
+        <p class="text-sm text-zinc-600">
+          Никакого копирования артикула — пересылаешь товар в бот, и готово.
+        </p>
+      </div>
+    </section>
+
+    <section class="space-y-4">
+      <h2 class="text-2xl font-semibold">Как работает</h2>
+      <ol class="space-y-3 text-zinc-700">
+        <li>1. Открываешь Droppy в Telegram</li>
+        <li>2. Шлёшь ссылку или артикул товара с Wildberries</li>
+        <li>3. Видишь график цены и текущий статус</li>
+        <li>4. Получаешь уведомление, когда цена упала</li>
+      </ol>
+    </section>
+
+    <footer class="text-sm text-zinc-500 text-center pt-8 border-t border-zinc-200">
+      <p>Droppy © 2026. Не аффилирован с Wildberries.</p>
+    </footer>
+  </main>
+</Layout>
