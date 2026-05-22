@@ -97,6 +97,44 @@ GET /api/products/{article}/history?range=90d
 → JSON массив точек → Recharts
 ```
 
+### 2.5. Реферальный онбординг
+
+```
+1. Друг открывает t.me/<bot>?start=ref_<inviter_id>
+2. Bot.handler /start parse_args:
+   a. Если пользователь новый → INSERT users(referred_by = inviter_id)
+   b. Если уже зарегистрирован → игнорируем referral (защита от смены инвайтера)
+3. Bot отправляет приветствие + упоминание инвайтера
+4. Когда новый юзер делает первое INSERT в subscriptions:
+   a. Триггер (или сервисный код): если referred_by IS NOT NULL и это первая подписка
+   b. UPDATE users SET slot_bonus = slot_bonus + 5 WHERE telegram_id = referred_by
+   c. Bot шлёт инвайтеру: "✅ @username присоединился, тебе +5 слотов"
+```
+
+### 2.6. Шеринг товара (виральная петля)
+
+```
+1. На экране товара mini app → кнопка "Поделиться"
+2. MiniApp генерирует ссылку:
+   t.me/<bot>?startapp=p_<article>_ref_<myid>
+3. Друг открывает → Telegram запускает mini app с start_param = "p_<article>_ref_<myid>"
+4. MiniApp.parseStartParam → роутимся на /product/<article>
+5. Экран товара с CTA "Добавить к себе":
+   a. Если юзер новый — сначала /start через бота, дальше как в 2.5 (referral засчитан)
+   b. Если уже есть — POST /api/subscriptions
+6. Done. Новый юзер добавил товар + инвайтер получил +5 слотов.
+```
+
+### 2.7. Карточка экономии (share достижением)
+
+```
+1. На дашборде кнопка "Поделиться"
+2. POST /api/share/savings-card → backend генерирует PNG (Pillow):
+   "Сэкономил 12 350 ₽ на 18 покупках с @<bot>"
+3. Картинка отдаётся в Telegram через sendPhoto от бота → юзер пересылает в любой чат
+4. Каждая такая картинка содержит call-to-action со ссылкой на бота
+```
+
 ---
 
 ## 3. Схема БД
@@ -113,6 +151,8 @@ erDiagram
         text username
         text language
         bool notifications_enabled
+        bigint referred_by FK
+        int slot_bonus
         timestamptz created_at
     }
     products {
@@ -129,6 +169,7 @@ erDiagram
         bigint user_id FK
         bigint product_id FK
         int added_price
+        int target_price
         text notify_on
         bool paused
         timestamptz added_at
@@ -158,8 +199,12 @@ CREATE TABLE users (
     username              TEXT,
     language              TEXT DEFAULT 'ru',
     notifications_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    referred_by           BIGINT REFERENCES users(telegram_id) ON DELETE SET NULL,
+    slot_bonus            INTEGER NOT NULL DEFAULT 0,  -- +N к базовому лимиту за рефералов
     created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE INDEX idx_users_referred_by ON users (referred_by);
 ```
 
 **`products`** — товары (по одному на артикул, шарятся между юзерами)
@@ -182,13 +227,15 @@ CREATE INDEX idx_products_last_checked ON products (last_checked_at NULLS FIRST)
 **`subscriptions`** — many-to-many (юзер ↔ товар)
 ```sql
 CREATE TABLE subscriptions (
-    user_id      BIGINT REFERENCES users(telegram_id) ON DELETE CASCADE,
-    product_id   BIGINT REFERENCES products(wb_article) ON DELETE CASCADE,
-    added_price  INTEGER NOT NULL,         -- зафиксировано в момент добавления
-    notify_on    TEXT NOT NULL DEFAULT 'any_drop',
-                                            -- 'any_drop' | 'drop_5pct' | 'drop_10pct' | 'back_in_stock'
-    paused       BOOLEAN NOT NULL DEFAULT FALSE,
-    added_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    user_id       BIGINT REFERENCES users(telegram_id) ON DELETE CASCADE,
+    product_id    BIGINT REFERENCES products(wb_article) ON DELETE CASCADE,
+    added_price   INTEGER NOT NULL,         -- зафиксировано в момент добавления
+    target_price  INTEGER,                  -- желаемая цена; NULL = шлём на любое падение
+    notify_on     TEXT NOT NULL DEFAULT 'any_drop',
+                                            -- 'any_drop' | 'drop_5pct' | 'drop_10pct'
+                                            -- | 'below_target' | 'back_in_stock'
+    paused        BOOLEAN NOT NULL DEFAULT FALSE,
+    added_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (user_id, product_id)
 );
 
@@ -229,10 +276,10 @@ CREATE INDEX idx_alerts_user_product ON alerts_log (user_id, product_id, sent_at
 
 ### 3.2. Что не делаем в MVP-схеме
 
-- `target_price` — перенесён в Phase 2 (доклеим колонку к `subscriptions`)
-- категории/папки — тоже Phase 2
+- категории/папки — Phase 2 (новая таблица `folders` + FK в `subscriptions`)
 - история размеров/вариантов — Phase 2
 - партиционирование `price_history` — не нужно, пока строк < 10M
+- отдельная таблица `referrals` — пока хватает `users.referred_by`, агрегаты считаем по COUNT
 
 ---
 
