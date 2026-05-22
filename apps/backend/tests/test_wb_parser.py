@@ -1,0 +1,50 @@
+"""Тесты парсера ссылок/артикулов WB."""
+
+import pytest
+
+from marketmon.wb.parser import extract_article_from_input
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        # Чистые артикулы
+        ("153631736", 153631736),
+        ("  153631736  ", 153631736),
+        ("12345", 12345),
+        # Полная ссылка
+        (
+            "https://www.wildberries.ru/catalog/153631736/detail.aspx",
+            153631736,
+        ),
+        # Без www
+        ("https://wildberries.ru/catalog/153631736/detail.aspx", 153631736),
+        # Мобильная
+        ("https://m.wildberries.ru/catalog/153631736/detail.aspx", 153631736),
+        # С query string (как из приложения)
+        (
+            "https://www.wildberries.ru/catalog/153631736/detail.aspx?targetUrl=BP",
+            153631736,
+        ),
+        # Без схемы
+        ("www.wildberries.ru/catalog/153631736/detail.aspx", 153631736),
+    ],
+)
+def test_extracts_article(text: str, expected: int) -> None:
+    assert extract_article_from_input(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "  ",
+        "hello world",
+        "https://ozon.ru/product/123456",
+        "https://www.wildberries.ru/about",  # без артикула
+        "abc",
+        "1",  # слишком короткий артикул
+    ],
+)
+def test_rejects_garbage(text: str) -> None:
+    assert extract_article_from_input(text) is None

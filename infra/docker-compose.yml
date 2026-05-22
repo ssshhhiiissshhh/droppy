@@ -1,0 +1,43 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: droppy-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: droppy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-droppy}
+      POSTGRES_DB: droppy
+    volumes:
+      - droppy_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U droppy"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    build:
+      context: ../apps/backend
+      dockerfile: Dockerfile
+    container_name: droppy-backend
+    restart: unless-stopped
+    environment:
+      BOT_TOKEN: ${BOT_TOKEN}
+      DATABASE_URL: postgresql+asyncpg://droppy:${POSTGRES_PASSWORD:-droppy}@postgres:5432/droppy
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://droppy-miniapp.vercel.app}
+      ENV: prod
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0) if urllib.request.urlopen('http://localhost:8000/health').status==200 else sys.exit(1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  droppy_pg:

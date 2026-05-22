@@ -1,0 +1,72 @@
+"""Добавление товара по ссылке/артикулу в тексте сообщения."""
+
+from aiogram import F, Router
+from aiogram.types import Message
+
+from marketmon.bot.handlers.start import _ensure_user
+from marketmon.db.models import Subscription
+from marketmon.db.session import get_session
+from marketmon.services import products as products_svc
+from marketmon.services import subscriptions as subs_svc
+from marketmon.wb import WBClient, extract_article_from_input
+
+router = Router(name="add_product")
+
+
+@router.message(F.text)
+async def handle_text(message: Message) -> None:
+    article = extract_article_from_input(message.text or "")
+    if not article:
+        await message.reply(
+            "Не похоже на товар Wildberries. "
+            "Пришли ссылку на товар или его артикул (только число)."
+        )
+        return
+
+    # Регистрируем юзера, если ещё не было /start
+    await _ensure_user(
+        telegram_id=message.from_user.id,
+        username=message.from_user.username,
+        referred_by=None,
+    )
+
+    async with get_session() as session:
+        if not await subs_svc.can_add_more(session, message.from_user.id):
+            limit = await subs_svc.get_user_slot_limit(session, message.from_user.id)
+            await message.reply(
+                f"⚠️ Достигнут лимит ({limit} товаров). "
+                f"Удали что-нибудь или пригласи друга — за каждого +5 слотов."
+            )
+            return
+
+        async with WBClient() as wb:
+            cards = await wb.fetch_cards([article])
+
+        if not cards:
+            await message.reply("Товар не найден на Wildberries.")
+            return
+
+        card = cards[0]
+        product = await products_svc.upsert_product(session, card)
+
+        # Подтягиваем историю одним заходом
+        async with WBClient() as wb:
+            history = await wb.fetch_price_history(article)
+        if history:
+            await products_svc.bulk_insert_history(session, product.wb_article, history)
+
+        # Создаём подписку
+        sub = Subscription(
+            user_id=message.from_user.id,
+            product_id=product.wb_article,
+            added_price=card.price or 0,
+            notify_on="any_drop",
+        )
+        session.add(sub)
+
+    price_str = f"{(card.price or 0) / 100:,.0f} ₽".replace(",", " ")
+    await message.reply(
+        f"✅ Добавил <b>{card.name}</b>\n"
+        f"Сейчас: <b>{price_str}</b>\n"
+        f"Слежу — пришлю уведомление, когда цена упадёт."
+    )

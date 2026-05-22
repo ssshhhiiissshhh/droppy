@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: droppy-postgres-dev
+    environment:
+      POSTGRES_USER: droppy
+      POSTGRES_PASSWORD: droppy
+      POSTGRES_DB: droppy
+    ports:
+      - "5432:5432"
+    volumes:
+      - droppy_pg_dev:/var/lib/postgresql/data
+
+volumes:
+  droppy_pg_dev:

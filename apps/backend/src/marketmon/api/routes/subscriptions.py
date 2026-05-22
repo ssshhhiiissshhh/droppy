@@ -1,0 +1,161 @@
+"""Эндпоинты по подпискам: список, добавление, удаление, target_price."""
+
+from fastapi import APIRouter, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from marketmon.api.deps import CurrentUserId, DBSession
+from marketmon.db.models import Product, Subscription
+from marketmon.services import products as products_svc
+from marketmon.services import subscriptions as subs_svc
+from marketmon.wb import WBClient
+
+router = APIRouter(prefix="/subscriptions", tags=["subscriptions"])
+
+
+class SubscriptionItem(BaseModel):
+    article: int
+    name: str
+    image_url: str | None
+    last_price: int | None
+    added_price: int
+    target_price: int | None
+    notify_on: str
+    paused: bool
+
+
+class AddSubscriptionRequest(BaseModel):
+    article: int
+
+
+class UpdateSubscriptionRequest(BaseModel):
+    target_price: int | None = Field(default=None, ge=0)
+    notify_on: str | None = None
+    paused: bool | None = None
+
+
+@router.get("", response_model=list[SubscriptionItem])
+async def list_subscriptions(
+    user_id: int = CurrentUserId,
+    session: AsyncSession = DBSession,
+) -> list[SubscriptionItem]:
+    stmt = (
+        select(Subscription, Product)
+        .join(Product, Product.wb_article == Subscription.product_id)
+        .where(Subscription.user_id == user_id)
+        .order_by(Subscription.added_at.desc())
+    )
+    rows = (await session.execute(stmt)).all()
+    return [
+        SubscriptionItem(
+            article=p.wb_article,
+            name=p.name,
+            image_url=p.image_url,
+            last_price=p.last_price,
+            added_price=s.added_price,
+            target_price=s.target_price,
+            notify_on=s.notify_on,
+            paused=s.paused,
+        )
+        for s, p in rows
+    ]
+
+
+@router.post("", response_model=SubscriptionItem, status_code=status.HTTP_201_CREATED)
+async def add_subscription(
+    payload: AddSubscriptionRequest,
+    user_id: int = CurrentUserId,
+    session: AsyncSession = DBSession,
+) -> SubscriptionItem:
+    if not await subs_svc.can_add_more(session, user_id):
+        limit = await subs_svc.get_user_slot_limit(session, user_id)
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, f"Slot limit reached ({limit})"
+        )
+
+    # Подтягиваем товар с WB
+    async with WBClient() as wb:
+        cards = await wb.fetch_cards([payload.article])
+    if not cards:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Product not found on WB")
+    card = cards[0]
+    product = await products_svc.upsert_product(session, card)
+
+    # История цен — лениво, но раз уж добавили — заливаем
+    async with WBClient() as wb:
+        history = await wb.fetch_price_history(payload.article)
+    if history:
+        await products_svc.bulk_insert_history(session, product.wb_article, history)
+
+    sub = Subscription(
+        user_id=user_id,
+        product_id=product.wb_article,
+        added_price=card.price or 0,
+        notify_on="any_drop",
+    )
+    session.add(sub)
+    await session.flush()
+
+    return SubscriptionItem(
+        article=product.wb_article,
+        name=product.name,
+        image_url=product.image_url,
+        last_price=product.last_price,
+        added_price=sub.added_price,
+        target_price=sub.target_price,
+        notify_on=sub.notify_on,
+        paused=sub.paused,
+    )
+
+
+@router.patch("/{article}", response_model=SubscriptionItem)
+async def update_subscription(
+    article: int,
+    payload: UpdateSubscriptionRequest,
+    user_id: int = CurrentUserId,
+    session: AsyncSession = DBSession,
+) -> SubscriptionItem:
+    stmt = select(Subscription).where(
+        Subscription.user_id == user_id, Subscription.product_id == article
+    )
+    sub = (await session.execute(stmt)).scalar_one_or_none()
+    if sub is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Subscription not found")
+
+    if payload.target_price is not None:
+        sub.target_price = payload.target_price
+    if payload.notify_on is not None:
+        sub.notify_on = payload.notify_on
+    if payload.paused is not None:
+        sub.paused = payload.paused
+
+    await session.flush()
+
+    product = (
+        await session.execute(select(Product).where(Product.wb_article == article))
+    ).scalar_one()
+
+    return SubscriptionItem(
+        article=product.wb_article,
+        name=product.name,
+        image_url=product.image_url,
+        last_price=product.last_price,
+        added_price=sub.added_price,
+        target_price=sub.target_price,
+        notify_on=sub.notify_on,
+        paused=sub.paused,
+    )
+
+
+@router.delete("/{article}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_subscription(
+    article: int,
+    user_id: int = CurrentUserId,
+    session: AsyncSession = DBSession,
+) -> None:
+    await session.execute(
+        delete(Subscription).where(
+            Subscription.user_id == user_id, Subscription.product_id == article
+        )
+    )

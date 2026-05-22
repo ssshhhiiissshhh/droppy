@@ -1,0 +1,66 @@
+"""Дашборд: сводные метрики и недавние изменения по подпискам юзера."""
+
+from pydantic import BaseModel
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from marketmon.api.deps import CurrentUserId, DBSession
+from marketmon.db.models import Product, Subscription, User
+from fastapi import APIRouter
+
+router = APIRouter(prefix="/dashboard", tags=["dashboard"])
+
+
+class DashboardResponse(BaseModel):
+    tracked_count: int
+    saved_kopecks: int  # суммарная экономия в копейках
+    referrals_count: int
+    slot_limit: int
+    slot_used: int
+
+
+@router.get("", response_model=DashboardResponse)
+async def get_dashboard(
+    user_id: int = CurrentUserId,
+    session: AsyncSession = DBSession,
+) -> DashboardResponse:
+    """Свод метрик для главного экрана mini app."""
+    from marketmon.config import settings
+
+    # Сколько отслеживается
+    tracked = await session.scalar(
+        select(func.count())
+        .select_from(Subscription)
+        .where(Subscription.user_id == user_id)
+    ) or 0
+
+    # Сколько сэкономлено: сумма (added_price - last_price), где last_price < added_price
+    saved_query = (
+        select(func.coalesce(func.sum(Subscription.added_price - Product.last_price), 0))
+        .join(Product, Product.wb_article == Subscription.product_id)
+        .where(
+            Subscription.user_id == user_id,
+            Product.last_price.is_not(None),
+            Product.last_price < Subscription.added_price,
+        )
+    )
+    saved = await session.scalar(saved_query) or 0
+
+    # Рефералы
+    referrals = await session.scalar(
+        select(func.count()).select_from(User).where(User.referred_by == user_id)
+    ) or 0
+
+    # Слоты
+    bonus = await session.scalar(
+        select(User.slot_bonus).where(User.telegram_id == user_id)
+    ) or 0
+    limit = settings.free_tier_slots + bonus
+
+    return DashboardResponse(
+        tracked_count=int(tracked),
+        saved_kopecks=int(saved),
+        referrals_count=int(referrals),
+        slot_limit=int(limit),
+        slot_used=int(tracked),
+    )

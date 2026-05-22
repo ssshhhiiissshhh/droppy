@@ -1,0 +1,131 @@
+"""ORM-модели по схеме из docs/02-architecture.md."""
+
+from datetime import datetime
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    func,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    telegram_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    username: Mapped[str | None] = mapped_column(Text, nullable=True)
+    language: Mapped[str] = mapped_column(String(8), default="ru")
+    notifications_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    referred_by: Mapped[int | None] = mapped_column(
+        BigInteger,
+        ForeignKey("users.telegram_id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    slot_bonus: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    subscriptions: Mapped[list["Subscription"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+
+    __table_args__ = (Index("idx_users_referred_by", "referred_by"),)
+
+
+class Product(Base):
+    __tablename__ = "products"
+
+    wb_article: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    brand: Mapped[str | None] = mapped_column(Text, nullable=True)
+    image_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_price: Mapped[int | None] = mapped_column(Integer, nullable=True)  # копейки
+    last_in_stock: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    last_checked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    subscriptions: Mapped[list["Subscription"]] = relationship(
+        back_populates="product", cascade="all, delete-orphan"
+    )
+
+    __table_args__ = (Index("idx_products_last_checked", "last_checked_at"),)
+
+
+class Subscription(Base):
+    __tablename__ = "subscriptions"
+
+    user_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("users.telegram_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    product_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("products.wb_article", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    added_price: Mapped[int] = mapped_column(Integer, nullable=False)  # копейки
+    target_price: Mapped[int | None] = mapped_column(Integer, nullable=True)  # копейки
+    notify_on: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="any_drop",
+        # 'any_drop' | 'drop_5pct' | 'drop_10pct' | 'below_target' | 'back_in_stock'
+    )
+    paused: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    added_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    user: Mapped[User] = relationship(back_populates="subscriptions")
+    product: Mapped[Product] = relationship(back_populates="subscriptions")
+
+    __table_args__ = (Index("idx_subs_product", "product_id"),)
+
+
+class PriceHistory(Base):
+    __tablename__ = "price_history"
+
+    product_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("products.wb_article", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    observed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), primary_key=True
+    )
+    price: Mapped[int] = mapped_column(Integer, nullable=False)  # копейки
+    in_stock: Mapped[bool] = mapped_column(Boolean, nullable=False)
+
+
+class AlertLog(Base):
+    __tablename__ = "alerts_log"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    product_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    alert_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    triggered_price: Mapped[int] = mapped_column(Integer, nullable=False)
+    sent_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        Index("idx_alerts_user_product", "user_id", "product_id", "sent_at"),
+    )
