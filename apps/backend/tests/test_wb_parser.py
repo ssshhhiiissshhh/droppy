@@ -28,6 +28,20 @@ from marketmon.wb.parser import extract_article_from_input
         ),
         # Без схемы
         ("www.wildberries.ru/catalog/153631736/detail.aspx", 153631736),
+        # Share из WB-приложения: название + артикул в скобках + URL.
+        # Артикул в скобках (55038690) НЕ совпадает с nm в URL — берём из URL.
+        (
+            "Наушники FreeClip 2 голубые (55038690) Huawei "
+            "https://www.wildberries.ru/catalog/783682786/detail.aspx?size=1155368541",
+            783682786,
+        ),
+        # Просто URL с лишним текстом до
+        ("Посмотри: https://www.wildberries.ru/catalog/153631736/detail.aspx крутая штука", 153631736),
+        # Mobile share
+        (
+            "Платье https://m.wildberries.ru/catalog/153631736/detail.aspx?targetUrl=BP",
+            153631736,
+        ),
     ],
 )
 def test_extracts_article(text: str, expected: int) -> None:
