@@ -4,6 +4,8 @@ from aiogram import Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
+from marketmon.bot.keyboards import miniapp_button
+
 router = Router(name="help")
 
 HELP_TEXT = (
@@ -18,4 +20,4 @@ HELP_TEXT = (
 
 @router.message(Command("help"))
 async def cmd_help(message: Message) -> None:
-    await message.answer(HELP_TEXT)
+    await message.answer(HELP_TEXT, reply_markup=miniapp_button())

@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     api_port: int = 8000
     cors_origins: str = "http://localhost:5173"
 
+    # Mini app — HTTPS URL развёрнутого фронта (Vercel/ngrok/etc).
+    # Если не задан — бот не показывает кнопку открытия мини-аппа.
+    miniapp_url: str | None = None
+
     # WB worker
     wb_poll_interval_minutes: int = 240
     wb_batch_size: int = 100

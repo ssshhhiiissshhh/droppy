@@ -7,7 +7,14 @@ import structlog
 import uvicorn
 from aiogram import BaseMiddleware
 from aiogram.exceptions import TelegramUnauthorizedError
-from aiogram.types import BotCommand, TelegramObject, Update
+from aiogram.types import (
+    BotCommand,
+    MenuButtonCommands,
+    MenuButtonWebApp,
+    TelegramObject,
+    Update,
+    WebAppInfo,
+)
 
 from marketmon.api.main import create_app
 from marketmon.bot.main import create_bot, create_dispatcher
@@ -73,6 +80,18 @@ async def main() -> None:
             BotCommand(command="start", description="Начать заново"),
         ]
     )
+
+    # Menu Button: если задан URL мини-аппа — кнопка открывает его, иначе — список команд
+    if settings.miniapp_url:
+        await bot.set_chat_menu_button(
+            menu_button=MenuButtonWebApp(
+                text="Droppy",
+                web_app=WebAppInfo(url=settings.miniapp_url),
+            )
+        )
+        log.info("menu_button_set_to_webapp", url=settings.miniapp_url)
+    else:
+        await bot.set_chat_menu_button(menu_button=MenuButtonCommands())
 
     dispatcher = create_dispatcher()
     dispatcher.update.outer_middleware(LogUpdatesMiddleware())

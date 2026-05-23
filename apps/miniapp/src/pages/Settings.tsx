@@ -122,15 +122,12 @@ function SwitchRow({
       </div>
       <button
         onClick={() => onChange(!value)}
-        className={`w-10 h-6 rounded-full transition-colors relative ${
-          value ? "bg-tg-button" : "bg-zinc-300"
+        aria-pressed={value}
+        className={`shrink-0 w-11 h-6 rounded-full p-0.5 flex items-center transition-colors ${
+          value ? "bg-tg-button justify-end" : "bg-zinc-300 justify-start"
         }`}
       >
-        <span
-          className={`absolute top-0.5 w-5 h-5 bg-white rounded-full transition-transform ${
-            value ? "translate-x-[18px]" : "translate-x-0.5"
-          }`}
-        />
+        <span className="w-5 h-5 bg-white rounded-full shadow" />
       </button>
     </div>
   );

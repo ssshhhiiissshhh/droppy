@@ -59,8 +59,9 @@ export function PriceChart({ history, addedAtIso, targetKopecks }: Props) {
   const padding = Math.max((yMax - yMin) * 0.1, 1);
 
   return (
-    <div className="w-full h-48">
-      <ResponsiveContainer width="100%" height="100%">
+    <div className="w-full">
+      <div className="w-full h-48">
+        <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data} margin={{ top: 6, right: 6, bottom: 0, left: 0 }}>
           <defs>
             <linearGradient id="priceGrad" x1="0" y1="0" x2="0" y2="1">
@@ -128,9 +129,10 @@ export function PriceChart({ history, addedAtIso, targetKopecks }: Props) {
             activeDot={{ r: 4, fill: "#2481cc", stroke: "#fff", strokeWidth: 2 }}
           />
         </ComposedChart>
-      </ResponsiveContainer>
+        </ResponsiveContainer>
+      </div>
 
-      <div className="flex flex-wrap gap-3 mt-2 px-1 text-[10px] text-tg-hint">
+      <div className="flex flex-wrap gap-3 mt-3 px-1 text-[10px] text-tg-hint">
         <span className="flex items-center gap-1.5">
           <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#2481cc]" />
           цена WB

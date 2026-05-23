@@ -82,23 +82,23 @@ export function ProductDetail() {
 
   return (
     <div className="flex flex-col gap-3 p-3">
-      {/* Header с back */}
-      <div className="flex items-center justify-between py-1">
+      {/* Header с back. 3-col grid чтобы заголовок был дед-центр независимо от ширины кнопок */}
+      <div className="grid grid-cols-3 items-center py-1">
         <button
           onClick={() => navigate(-1)}
-          className="flex items-center gap-1 text-tg-link text-sm"
+          className="justify-self-start flex items-center gap-1 text-tg-link text-sm"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5">
             <path d="M15 6l-6 6 6 6" />
           </svg>
           Назад
         </button>
-        <h2 className="text-base font-medium">Товар</h2>
+        <h2 className="justify-self-center text-base font-medium">Товар</h2>
         <a
           href={wildberriesProductUrl(sub.article)}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-tg-link"
+          className="justify-self-end text-tg-link"
           onClick={() => hapticImpact()}
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5">

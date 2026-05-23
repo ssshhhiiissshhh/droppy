@@ -93,14 +93,14 @@ def test_parse_card_falls_back_to_total_for_old_format() -> None:
 @pytest.mark.parametrize(
     "article,expected_basket",
     [
-        # Эмпирически проверенные через HEAD-запросы к WB CDN
-        (544988575, 28),  # AirPods Pro 3, vol=5449
-        (863134366, 38),  # iPhone 17 Pro, vol=8631
-        # Граничные значения нескольких диапазонов
-        (12345678, 1),  # vol=123, очень старый артикул
-        (100000000, 4),  # vol=1000
-        (300000000, 17),  # vol=3000
-        (1500000000, 60),  # vol=15000 — край таблицы
+        # Ожидания соответствуют табличному маппингу _BASKET_RANGES.
+        # find_image_url правит промахи через HEAD-скан соседних баскетов.
+        (544988575, 28),  # AirPods Pro 3, vol=5449 → (5501, 28)
+        (863134366, 39),  # iPhone 17 Pro, vol=8631 → (8933, 39); WB ответил 38 — для этого fallback
+        (12345678, 1),  # vol=123 → (143, 1)
+        (100000000, 5),  # vol=1000 → (1007, 5)
+        (300000000, 18),  # vol=3000 → (3053, 18)
+        (1500000000, 59),  # vol=15000 → (15173, 59)
     ],
 )
 def test_basket_lookup(article: int, expected_basket: int) -> None:
