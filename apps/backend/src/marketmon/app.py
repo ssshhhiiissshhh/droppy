@@ -7,7 +7,7 @@ import structlog
 import uvicorn
 from aiogram import BaseMiddleware
 from aiogram.exceptions import TelegramUnauthorizedError
-from aiogram.types import TelegramObject, Update
+from aiogram.types import BotCommand, TelegramObject, Update
 
 from marketmon.api.main import create_app
 from marketmon.bot.main import create_bot, create_dispatcher
@@ -26,7 +26,9 @@ class LogUpdatesMiddleware(BaseMiddleware):
             kind = "message" if event.message else event.event_type
             text = event.message.text if event.message else None
             from_user = (
-                event.message.from_user.username if event.message and event.message.from_user else None
+                event.message.from_user.username
+                if event.message and event.message.from_user
+                else None
             )
             log.info("tg_update", kind=kind, from_user=from_user, text=text)
         return await handler(event, data)
@@ -62,6 +64,15 @@ async def main() -> None:
         # Всё равно сбрасываем pending — на случай если кто-то их забрал недавно
         await bot.delete_webhook(drop_pending_updates=True)
     log.info("polling_ready")
+
+    # Меню команд в TG слева от поля ввода
+    await bot.set_my_commands(
+        [
+            BotCommand(command="list", description="Мои подписки"),
+            BotCommand(command="help", description="Что я умею"),
+            BotCommand(command="start", description="Начать заново"),
+        ]
+    )
 
     dispatcher = create_dispatcher()
     dispatcher.update.outer_middleware(LogUpdatesMiddleware())

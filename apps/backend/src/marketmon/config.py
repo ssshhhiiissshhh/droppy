@@ -21,7 +21,9 @@ class Settings(BaseSettings):
 
     # БД
     database_url: str = Field(
-        default="postgresql+asyncpg://droppy:droppy@localhost:5432/droppy",
+        # 127.0.0.1 вместо localhost — на Windows localhost может резолвиться в IPv6,
+        # 5433 чтобы не конфликтовать с системным Postgres если он стоит
+        default="postgresql+asyncpg://droppy:droppy@127.0.0.1:5433/droppy",
         description="SQLAlchemy async DSN",
     )
 

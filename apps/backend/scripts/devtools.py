@@ -73,11 +73,14 @@ async def cmd_dump() -> None:
             f"notify_on={s.notify_on}  paused={s.paused}"
         )
 
-    print(f"\n=== Price history (last 20) ===")
+    print("\n=== Price history (last 20) ===")
     for h in history:
-        print(f"  product={h.product_id}  {h.observed_at:%Y-%m-%d %H:%M}  {_fmt_price(h.price)}  in_stock={h.in_stock}")
+        print(
+            f"  product={h.product_id}  {h.observed_at:%Y-%m-%d %H:%M}  "
+            f"{_fmt_price(h.price)}  in_stock={h.in_stock}"
+        )
 
-    print(f"\n=== Alerts log (last 10) ===")
+    print("\n=== Alerts log (last 10) ===")
     for a in alerts:
         print(
             f"  #{a.id}  user={a.user_id}  product={a.product_id}  "

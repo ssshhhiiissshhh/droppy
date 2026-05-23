@@ -36,7 +36,10 @@ from marketmon.wb.parser import extract_article_from_input
             783682786,
         ),
         # Просто URL с лишним текстом до
-        ("Посмотри: https://www.wildberries.ru/catalog/153631736/detail.aspx крутая штука", 153631736),
+        (
+            "Посмотри: https://www.wildberries.ru/catalog/153631736/detail.aspx крутая штука",
+            153631736,
+        ),
         # Mobile share
         (
             "Платье https://m.wildberries.ru/catalog/153631736/detail.aspx?targetUrl=BP",
