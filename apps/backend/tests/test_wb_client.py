@@ -105,7 +105,9 @@ def test_parse_card_falls_back_to_total_for_old_format() -> None:
 )
 def test_basket_lookup(article: int, expected_basket: int) -> None:
     _, _, basket = _basket_for_article(article)
-    assert basket == expected_basket, f"article {article} → basket {basket}, ожидали {expected_basket}"
+    assert basket == expected_basket, (
+        f"article {article} → basket {basket}, ожидали {expected_basket}"
+    )
 
 
 def test_basket_extrapolates_for_huge_articles() -> None:

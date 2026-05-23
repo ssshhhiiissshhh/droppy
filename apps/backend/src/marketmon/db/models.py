@@ -27,6 +27,13 @@ class User(Base):
     username: Mapped[str | None] = mapped_column(Text, nullable=True)
     language: Mapped[str] = mapped_column(String(8), default="ru")
     notifications_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    notify_back_in_stock: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    default_notify_on: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="any_drop",
+        # 'any_drop' | 'drop_5pct' | 'drop_10pct' | 'below_target'
+    )
     referred_by: Mapped[int | None] = mapped_column(
         BigInteger,
         ForeignKey("users.telegram_id", ondelete="SET NULL"),

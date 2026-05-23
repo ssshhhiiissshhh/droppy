@@ -3,7 +3,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from marketmon.api.routes import dashboard, health, products, subscriptions
+from marketmon.api.routes import dashboard, health, me, products, subscriptions
 from marketmon.config import settings
 
 
@@ -27,5 +27,6 @@ def create_app() -> FastAPI:
     app.include_router(dashboard.router, prefix="/api/v1")
     app.include_router(products.router, prefix="/api/v1")
     app.include_router(subscriptions.router, prefix="/api/v1")
+    app.include_router(me.router, prefix="/api/v1")
 
     return app

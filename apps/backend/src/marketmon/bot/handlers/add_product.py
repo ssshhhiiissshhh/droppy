@@ -6,7 +6,7 @@ from aiogram import F, Router
 from aiogram.types import Message
 
 from marketmon.bot.handlers.start import _ensure_user
-from marketmon.db.models import Subscription
+from marketmon.db.models import Subscription, User
 from marketmon.db.session import get_session
 from marketmon.services import products as products_svc
 from marketmon.services import subscriptions as subs_svc
@@ -54,15 +54,19 @@ async def handle_text(message: Message) -> None:
             history = await wb.fetch_price_history(article)
 
         product = await products_svc.upsert_product(session, card)
+
+        # Берём дефолтный режим уведомлений из настроек юзера (any_drop если не задано)
+        user_row = await session.get(User, message.from_user.id)
+        default_notify = user_row.default_notify_on if user_row else "any_drop"
         if history:
             await products_svc.bulk_insert_history(session, product.wb_article, history)
 
-        # Создаём подписку
+        # Создаём подписку с дефолтным правилом из настроек юзера
         sub = Subscription(
             user_id=message.from_user.id,
             product_id=product.wb_article,
             added_price=card.price or 0,
-            notify_on="any_drop",
+            notify_on=default_notify,
         )
         session.add(sub)
 

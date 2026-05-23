@@ -6,7 +6,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from marketmon.api.deps import CurrentUserId, DBSession
-from marketmon.db.models import Product, Subscription
+from marketmon.db.models import Product, Subscription, User
 from marketmon.services import products as products_svc
 from marketmon.services import subscriptions as subs_svc
 from marketmon.wb import WBClient
@@ -17,9 +17,12 @@ router = APIRouter(prefix="/subscriptions", tags=["subscriptions"])
 class SubscriptionItem(BaseModel):
     article: int
     name: str
+    brand: str | None
     image_url: str | None
     last_price: int | None
+    last_in_stock: bool | None
     added_price: int
+    added_at: str  # ISO timestamp
     target_price: int | None
     notify_on: str
     paused: bool
@@ -51,9 +54,12 @@ async def list_subscriptions(
         SubscriptionItem(
             article=p.wb_article,
             name=p.name,
+            brand=p.brand,
             image_url=p.image_url,
             last_price=p.last_price,
+            last_in_stock=p.last_in_stock,
             added_price=s.added_price,
+            added_at=s.added_at.isoformat(),
             target_price=s.target_price,
             notify_on=s.notify_on,
             paused=s.paused,
@@ -86,11 +92,13 @@ async def add_subscription(
     if history:
         await products_svc.bulk_insert_history(session, product.wb_article, history)
 
+    user_row = await session.get(User, user_id)
+    default_notify = user_row.default_notify_on if user_row else "any_drop"
     sub = Subscription(
         user_id=user_id,
         product_id=product.wb_article,
         added_price=card.price or 0,
-        notify_on="any_drop",
+        notify_on=default_notify,
     )
     session.add(sub)
     await session.flush()
@@ -98,9 +106,12 @@ async def add_subscription(
     return SubscriptionItem(
         article=product.wb_article,
         name=product.name,
+        brand=product.brand,
         image_url=product.image_url,
         last_price=product.last_price,
+        last_in_stock=product.last_in_stock,
         added_price=sub.added_price,
+        added_at=sub.added_at.isoformat(),
         target_price=sub.target_price,
         notify_on=sub.notify_on,
         paused=sub.paused,
@@ -137,9 +148,12 @@ async def update_subscription(
     return SubscriptionItem(
         article=product.wb_article,
         name=product.name,
+        brand=product.brand,
         image_url=product.image_url,
         last_price=product.last_price,
+        last_in_stock=product.last_in_stock,
         added_price=sub.added_price,
+        added_at=sub.added_at.isoformat(),
         target_price=sub.target_price,
         notify_on=sub.notify_on,
         paused=sub.paused,

@@ -1,71 +1,58 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
 
 import { api } from "@/api/client";
-
-function formatRub(kopecks: number) {
-  return (kopecks / 100).toLocaleString("ru-RU", { maximumFractionDigits: 0 });
-}
+import { ProductCard } from "@/components/ProductCard";
+import { SummaryBar } from "@/components/SummaryBar";
 
 export function ProductList() {
-  const { data, isLoading } = useQuery({
+  const subsQuery = useQuery({
     queryKey: ["subscriptions"],
     queryFn: () => api.listSubscriptions(),
   });
 
-  if (isLoading) return <div className="text-tg-hint">Загружаем…</div>;
-  if (!data || data.length === 0) {
-    return (
-      <div className="text-center text-tg-hint mt-12">
-        Пока нет товаров. Пришли в чат ссылку с WB.
-      </div>
-    );
+  const dashQuery = useQuery({
+    queryKey: ["dashboard"],
+    queryFn: () => api.getDashboard(),
+  });
+
+  if (subsQuery.isLoading || dashQuery.isLoading) {
+    return <div className="p-4 text-tg-hint">Загружаем…</div>;
+  }
+  if (subsQuery.error) {
+    return <div className="p-4 text-red-500">Ошибка: {String(subsQuery.error)}</div>;
   }
 
+  const subs = subsQuery.data ?? [];
+  const dash = dashQuery.data;
+
   return (
-    <ul className="space-y-2">
-      {data.map((s) => {
-        const diff =
-          s.last_price !== null ? s.last_price - s.added_price : 0;
-        const pct =
-          s.added_price > 0 && s.last_price !== null
-            ? Math.round((diff / s.added_price) * 100)
-            : 0;
-        return (
-          <li key={s.article}>
-            <Link
-              to={`/products/${s.article}`}
-              className="flex gap-3 rounded-xl bg-tg-secondary-bg p-3 hover:opacity-90"
-            >
-              {s.image_url && (
-                <img
-                  src={s.image_url}
-                  alt=""
-                  className="w-14 h-14 rounded-lg object-cover bg-white"
-                />
-              )}
-              <div className="flex-1 min-w-0">
-                <div className="font-medium truncate">{s.name}</div>
-                <div className="text-sm mt-0.5">
-                  {s.last_price !== null && (
-                    <span>{formatRub(s.last_price)} ₽</span>
-                  )}
-                  {pct !== 0 && (
-                    <span
-                      className={`ml-2 ${
-                        pct < 0 ? "text-green-600" : "text-red-500"
-                      }`}
-                    >
-                      {pct > 0 ? "+" : ""}
-                      {pct}%
-                    </span>
-                  )}
-                </div>
-              </div>
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="flex flex-col gap-3 p-3">
+      <div className="flex items-center justify-between px-1 pt-1">
+        <h1 className="text-base font-medium">Droppy</h1>
+        <span className="text-[11px] text-tg-hint">
+          Добавить — пришли ссылку боту
+        </span>
+      </div>
+
+      {dash && (
+        <SummaryBar
+          savedKopecks={dash.saved_kopecks}
+          trackedCount={dash.tracked_count}
+          slotLimit={dash.slot_limit}
+        />
+      )}
+
+      {subs.length === 0 ? (
+        <div className="text-center text-tg-hint mt-12 px-6">
+          Пока пусто. Пришли в чат боту ссылку на товар с Wildberries — и он появится здесь.
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {subs.map((sub) => (
+            <ProductCard key={sub.article} sub={sub} />
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

@@ -7,7 +7,7 @@ from aiogram import Bot
 from sqlalchemy import select
 
 from marketmon.config import settings
-from marketmon.db.models import AlertLog, PriceHistory, Product, Subscription
+from marketmon.db.models import AlertLog, PriceHistory, Product, Subscription, User
 from marketmon.db.session import get_session
 from marketmon.services.notifications import (
     evaluate_price_change,
@@ -92,9 +92,28 @@ async def poll_prices_job(bot: Bot) -> None:
                     .all()
                 )
 
+                # Грузим пользовательские настройки одним батчем
+                user_ids = list({sub.user_id for sub in subs})
+                user_prefs = {
+                    u.telegram_id: u
+                    for u in (
+                        await session.execute(select(User).where(User.telegram_id.in_(user_ids)))
+                    )
+                    .scalars()
+                    .all()
+                }
+
                 for sub in subs:
+                    user = user_prefs.get(sub.user_id)
+                    # Глобально выключенные уведомления пропускаем целиком
+                    if user and not user.notifications_enabled:
+                        continue
+
                     decision = evaluate_price_change(sub, card.price, old_price)
                     if not decision.should_send and stock_changed:
+                        # Возврат в наличие — отдельный toggle у юзера
+                        if user and not user.notify_back_in_stock:
+                            continue
                         decision = evaluate_stock_return(sub, card.in_stock, old_in_stock)
 
                     if decision.should_send:

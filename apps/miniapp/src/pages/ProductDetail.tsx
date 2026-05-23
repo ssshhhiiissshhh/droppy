@@ -1,81 +1,258 @@
-import { useQuery } from "@tanstack/react-query";
-import { useParams } from "react-router-dom";
-import {
-  Area,
-  AreaChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
-import { api } from "@/api/client";
-
-function formatRub(kopecks: number) {
-  return (kopecks / 100).toLocaleString("ru-RU", { maximumFractionDigits: 0 });
-}
+import { api, NOTIFY_OPTIONS, wildberriesProductUrl } from "@/api/client";
+import { PriceChart } from "@/components/PriceChart";
+import { PriceDeltaPill } from "@/components/PriceDeltaPill";
+import { formatRub, priceDelta } from "@/lib/format";
+import { hapticImpact, hapticNotify } from "@/lib/telegram";
 
 export function ProductDetail() {
   const { article } = useParams<{ article: string }>();
   const numericArticle = Number(article);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["history", numericArticle],
+  const subsQuery = useQuery({
+    queryKey: ["subscriptions"],
+    queryFn: () => api.listSubscriptions(),
+  });
+
+  const historyQuery = useQuery({
+    queryKey: ["history", numericArticle, 365],
     queryFn: () => api.getProductHistory(numericArticle, 365),
     enabled: !Number.isNaN(numericArticle),
   });
 
-  if (isLoading) return <div className="text-tg-hint">Загружаем график…</div>;
-  if (!data || data.length === 0)
-    return <div className="text-tg-hint">Истории цен пока нет</div>;
+  const sub = subsQuery.data?.find((s) => s.article === numericArticle);
 
-  const chartData = data.map((p) => ({
-    date: new Date(p.observed_at).getTime(),
-    price: p.price / 100,
-  }));
+  const updateMutation = useMutation({
+    mutationFn: (patch: { target_price?: number | null; notify_on?: string }) =>
+      api.updateSubscription(numericArticle, patch),
+    onSuccess: () => {
+      hapticNotify("success");
+      queryClient.invalidateQueries({ queryKey: ["subscriptions"] });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: () => api.deleteSubscription(numericArticle),
+    onSuccess: () => {
+      hapticNotify("success");
+      queryClient.invalidateQueries({ queryKey: ["subscriptions"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      navigate("/");
+    },
+  });
+
+  const [editingTarget, setEditingTarget] = useState(false);
+  const [targetDraft, setTargetDraft] = useState("");
+
+  if (subsQuery.isLoading || historyQuery.isLoading) {
+    return <div className="p-4 text-tg-hint">Загружаем…</div>;
+  }
+  if (!sub) {
+    return (
+      <div className="p-4 text-tg-hint">
+        Подписка не найдена.{" "}
+        <Link to="/" className="text-tg-link">
+          К списку
+        </Link>
+      </div>
+    );
+  }
+
+  const delta = priceDelta(sub.last_price, sub.added_price);
+
+  function saveTarget() {
+    const raw = targetDraft.replace(/\s/g, "").replace(",", ".");
+    if (raw === "") {
+      updateMutation.mutate({ target_price: null });
+    } else {
+      const rubles = Number(raw);
+      if (!Number.isFinite(rubles) || rubles < 0) {
+        hapticNotify("error");
+        return;
+      }
+      updateMutation.mutate({ target_price: Math.round(rubles * 100) });
+    }
+    setEditingTarget(false);
+  }
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-lg font-semibold">Товар {article}</h1>
-      <div className="h-64">
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={chartData}>
-            <defs>
-              <linearGradient id="price" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#2481cc" stopOpacity={0.4} />
-                <stop offset="100%" stopColor="#2481cc" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <XAxis
-              dataKey="date"
-              tickFormatter={(t) =>
-                new Date(t).toLocaleDateString("ru-RU", {
-                  day: "2-digit",
-                  month: "short",
-                })
-              }
-              fontSize={10}
-            />
-            <YAxis
-              tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`}
-              fontSize={10}
-            />
-            <Tooltip
-              labelFormatter={(t) =>
-                new Date(t as number).toLocaleDateString("ru-RU")
-              }
-              formatter={(v) => `${formatRub((v as number) * 100)} ₽`}
-            />
-            <Area
-              type="monotone"
-              dataKey="price"
-              stroke="#2481cc"
-              fill="url(#price)"
-              strokeWidth={2}
-            />
-          </AreaChart>
-        </ResponsiveContainer>
+    <div className="flex flex-col gap-3 p-3">
+      {/* Header с back */}
+      <div className="flex items-center justify-between py-1">
+        <button
+          onClick={() => navigate(-1)}
+          className="flex items-center gap-1 text-tg-link text-sm"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5">
+            <path d="M15 6l-6 6 6 6" />
+          </svg>
+          Назад
+        </button>
+        <h2 className="text-base font-medium">Товар</h2>
+        <a
+          href={wildberriesProductUrl(sub.article)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-tg-link"
+          onClick={() => hapticImpact()}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5">
+            <path d="M14 4h6v6" />
+            <path d="M10 14L21 3" />
+            <path d="M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6" />
+          </svg>
+        </a>
       </div>
+
+      {/* Фото */}
+      <div className="w-full aspect-[16/10] rounded-2xl overflow-hidden bg-tg-secondary-bg flex items-center justify-center">
+        {sub.image_url ? (
+          <img
+            src={sub.image_url}
+            alt=""
+            className="w-full h-full object-contain"
+            onError={(e) => {
+              (e.currentTarget as HTMLImageElement).style.display = "none";
+            }}
+          />
+        ) : (
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-12 h-12 text-tg-hint">
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <circle cx="9" cy="11" r="1.5" />
+            <path d="M3 17l5-5 4 4 3-3 6 6" />
+          </svg>
+        )}
+      </div>
+
+      {/* Заголовок и цена */}
+      <div className="space-y-1">
+        <div className="text-[15px] font-medium leading-tight">{sub.name}</div>
+        <div className="text-[12px] text-tg-hint">
+          {sub.brand || "—"}
+          {sub.last_in_stock === false && (
+            <span className="ml-2 text-red-600">нет в наличии</span>
+          )}
+        </div>
+        <div className="flex items-baseline gap-3 mt-1">
+          <span className="text-3xl font-medium tracking-tight">{formatRub(sub.last_price)}</span>
+          {sub.added_price !== sub.last_price && (
+            <span className="text-sm text-tg-hint line-through">{formatRub(sub.added_price)}</span>
+          )}
+        </div>
+        <PriceDeltaPill delta={delta} verbose />
+      </div>
+
+      {/* График */}
+      <div className="rounded-2xl border border-tg-secondary-bg p-3">
+        <div className="text-[13px] font-medium mb-1">История цены</div>
+        <PriceChart
+          history={historyQuery.data ?? []}
+          addedAtIso={sub.added_at}
+          targetKopecks={sub.target_price}
+        />
+      </div>
+
+      {/* Целевая цена */}
+      <div className="rounded-xl border border-tg-secondary-bg p-3">
+        {editingTarget ? (
+          <div className="flex items-center gap-2">
+            <input
+              autoFocus
+              type="number"
+              inputMode="numeric"
+              value={targetDraft}
+              onChange={(e) => setTargetDraft(e.target.value)}
+              placeholder="₽ — оставь пусто, чтобы убрать"
+              className="flex-1 bg-tg-secondary-bg rounded-lg px-3 py-2 text-sm outline-none"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") saveTarget();
+                if (e.key === "Escape") setEditingTarget(false);
+              }}
+            />
+            <button onClick={saveTarget} className="text-tg-link text-sm font-medium px-2">
+              ок
+            </button>
+            <button onClick={() => setEditingTarget(false)} className="text-tg-hint text-sm px-2">
+              ✕
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={() => {
+              setTargetDraft(sub.target_price ? String(sub.target_price / 100) : "");
+              setEditingTarget(true);
+            }}
+            className="flex items-center justify-between w-full"
+          >
+            <span className="flex items-center gap-2 text-sm">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-tg-hint">
+                <circle cx="12" cy="12" r="9" />
+                <circle cx="12" cy="12" r="4" />
+                <circle cx="12" cy="12" r="1" fill="currentColor" />
+              </svg>
+              Целевая цена
+            </span>
+            <span className="text-sm text-tg-link">
+              {sub.target_price ? formatRub(sub.target_price) : "указать"} ›
+            </span>
+          </button>
+        )}
+      </div>
+
+      {/* Режим уведомлений */}
+      <div>
+        <div className="text-[11px] text-tg-hint px-2 mb-1">Уведомлять</div>
+        <div className="flex bg-tg-secondary-bg rounded-xl p-1 gap-0.5">
+          {NOTIFY_OPTIONS.map((opt) => {
+            const isOn = sub.notify_on === opt.value;
+            return (
+              <button
+                key={opt.value}
+                onClick={() => {
+                  hapticImpact();
+                  updateMutation.mutate({ notify_on: opt.value });
+                }}
+                className={`flex-1 py-1.5 rounded-lg text-[11px] transition ${
+                  isOn ? "bg-tg-bg text-tg-text font-medium shadow-sm" : "text-tg-hint"
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Кнопки действий */}
+      <a
+        href={wildberriesProductUrl(sub.article)}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={() => hapticImpact()}
+        className="block text-center bg-tg-button text-tg-button-text rounded-xl py-3 text-sm font-medium"
+      >
+        Открыть на Wildberries
+      </a>
+      <button
+        onClick={() => {
+          if (window.confirm(`Перестать следить за «${sub.name}»?`)) {
+            deleteMutation.mutate();
+          }
+        }}
+        className="text-center text-red-500 rounded-xl py-3 text-sm border border-tg-secondary-bg flex items-center justify-center gap-2"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4">
+          <path d="M3 6h18" />
+          <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+          <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+        </svg>
+        Перестать следить
+      </button>
     </div>
   );
 }
