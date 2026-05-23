@@ -1,5 +1,7 @@
 """Добавление товара по ссылке/артикулу в тексте сообщения."""
 
+from dataclasses import replace
+
 from aiogram import F, Router
 from aiogram.types import Message
 
@@ -40,17 +42,18 @@ async def handle_text(message: Message) -> None:
 
         async with WBClient() as wb:
             cards = await wb.fetch_cards([article])
+            if not cards:
+                await message.reply("Товар не найден на Wildberries.")
+                return
 
-        if not cards:
-            await message.reply("Товар не найден на Wildberries.")
-            return
+            # Подтягиваем фотку — отдельным HEAD-сканом, потому что v4 API её не отдаёт.
+            # Угаданный basket из таблицы пробуем первым, потом ±5 соседних.
+            image_url = await wb.find_image_url(article)
+            card = replace(cards[0], image_url=image_url)
 
-        card = cards[0]
-        product = await products_svc.upsert_product(session, card)
-
-        # Подтягиваем историю одним заходом
-        async with WBClient() as wb:
             history = await wb.fetch_price_history(article)
+
+        product = await products_svc.upsert_product(session, card)
         if history:
             await products_svc.bulk_insert_history(session, product.wb_article, history)
 

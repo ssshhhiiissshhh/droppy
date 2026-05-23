@@ -4,6 +4,7 @@
     uv run python -m scripts.devtools dump
     uv run python -m scripts.devtools poll
     uv run python -m scripts.devtools drop <article> [percent]   # симулирует падение
+    uv run python -m scripts.devtools backfill-images   # подтянуть фотки для всех товаров без image_url
 
 Запускать из apps/backend (там лежит .env и pyproject).
 """
@@ -17,6 +18,7 @@ from marketmon.bot.main import create_bot
 from marketmon.db.models import AlertLog, PriceHistory, Product, Subscription, User
 from marketmon.db.session import get_session
 from marketmon.logging import setup_logging
+from marketmon.wb import WBClient
 from marketmon.worker.jobs import poll_prices_job
 
 
@@ -125,6 +127,33 @@ async def cmd_drop(article: int, percent: int = 30) -> None:
         )
 
 
+async def cmd_backfill_images() -> None:
+    """Подтянуть image_url для всех товаров где он пуст."""
+    async with get_session() as session:
+        products_without_image = (
+            (await session.execute(select(Product).where(Product.image_url.is_(None))))
+            .scalars()
+            .all()
+        )
+
+    if not products_without_image:
+        print("✅ У всех товаров уже есть image_url")
+        return
+
+    print(f"Подтягиваю фотки для {len(products_without_image)} товаров...")
+    async with WBClient() as wb:
+        for product in products_without_image:
+            url = await wb.find_image_url(product.wb_article)
+            if url:
+                async with get_session() as session:
+                    db_product = await session.get(Product, product.wb_article)
+                    if db_product is not None:
+                        db_product.image_url = url
+                print(f"  ✓ {product.wb_article} {product.name[:40]!r} → {url[:80]}")
+            else:
+                print(f"  ✗ {product.wb_article} {product.name[:40]!r} — basket не угадан")
+
+
 def main() -> None:
     if len(sys.argv) < 2:
         print(__doc__)
@@ -142,6 +171,8 @@ def main() -> None:
         article = int(sys.argv[2])
         percent = int(sys.argv[3]) if len(sys.argv) > 3 else 30
         asyncio.run(cmd_drop(article, percent))
+    elif cmd == "backfill-images":
+        asyncio.run(cmd_backfill_images())
     else:
         print(f"Unknown command: {cmd}")
         print(__doc__)

@@ -16,9 +16,14 @@ CARD_DETAIL_URL = "https://card.wb.ru/cards/v4/detail"
 # fallback на старый wbx-content-v2.
 # Префикс basket вычисляется детерминированно из артикула.
 HISTORY_URL_NEW = (
-    "https://basket-{basket}.wbbasket.ru/vol{vol}/part{part}/{article}/info/price-history.json"
+    "https://basket-{basket:02d}.wbbasket.ru/vol{vol}/part{part}/{article}/info/price-history.json"
 )
 HISTORY_URL_FALLBACK = "https://wbx-content-v2.wbstatic.net/price-history/{article}.json"
+
+# Картинка товара. c246x328 — для списка, c516x688 — для деталей. /1.webp = первое фото.
+IMAGE_URL_TEMPLATE = (
+    "https://basket-{basket:02d}.wbbasket.ru/vol{vol}/part{part}/{article}/images/c516x688/1.webp"
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,54 +48,34 @@ class PricePoint:
     price: int  # копейки
 
 
-def _basket_for_article(article: int) -> tuple[int, int, str]:
-    """По артикулу WB вычисляем (vol, part, basket-NN)."""
+# Эмпирическая таблица vol → basket. Каждый шаг ≈ 312/216/144 vol'ов в зависимости от диапазона.
+# WB регулярно добавляет новые баскеты — если попали в "хвост" таблицы и не угадали, есть
+# fallback-скан соседних баскетов в find_image_url.
+_BASKET_RANGES: tuple[tuple[int, int], ...] = (
+    (143, 1), (287, 2), (431, 3), (719, 4), (1007, 5), (1061, 6), (1115, 7),
+    (1169, 8), (1313, 9), (1601, 10), (1655, 11), (1919, 12), (2045, 13),
+    (2189, 14), (2405, 15), (2621, 16), (2837, 17), (3053, 18), (3269, 19),
+    (3485, 20), (3701, 21), (3917, 22), (4133, 23), (4349, 24), (4565, 25),
+    (4877, 26), (5189, 27), (5501, 28), (5813, 29), (6125, 30), (6437, 31),
+    (6749, 32), (7061, 33), (7373, 34), (7685, 35), (7997, 36), (8309, 37),
+    (8621, 38), (8933, 39), (9245, 40), (9557, 41), (9869, 42), (10181, 43),
+    (10493, 44), (10805, 45), (11117, 46), (11429, 47), (11741, 48),
+    (12053, 49), (12365, 50), (12677, 51), (12989, 52), (13301, 53),
+    (13613, 54), (13925, 55), (14237, 56), (14549, 57), (14861, 58),
+    (15173, 59), (15485, 60),
+)
+
+
+def _basket_for_article(article: int) -> tuple[int, int, int]:
+    """По артикулу WB вычисляем (vol, part, basket_number)."""
     vol = article // 100_000
     part = article // 1_000
-
-    # Маппинг vol → basket. Эмпирический; WB периодически добавляет новые баскеты.
-    if vol <= 143:
-        basket = "01"
-    elif vol <= 287:
-        basket = "02"
-    elif vol <= 431:
-        basket = "03"
-    elif vol <= 719:
-        basket = "04"
-    elif vol <= 1007:
-        basket = "05"
-    elif vol <= 1061:
-        basket = "06"
-    elif vol <= 1115:
-        basket = "07"
-    elif vol <= 1169:
-        basket = "08"
-    elif vol <= 1313:
-        basket = "09"
-    elif vol <= 1601:
-        basket = "10"
-    elif vol <= 1655:
-        basket = "11"
-    elif vol <= 1919:
-        basket = "12"
-    elif vol <= 2045:
-        basket = "13"
-    elif vol <= 2189:
-        basket = "14"
-    elif vol <= 2405:
-        basket = "15"
-    elif vol <= 2621:
-        basket = "16"
-    elif vol <= 2837:
-        basket = "17"
-    elif vol <= 3053:
-        basket = "18"
-    elif vol <= 3269:
-        basket = "19"
-    else:
-        basket = "20"
-
-    return vol, part, basket
+    for upper, basket in _BASKET_RANGES:
+        if vol <= upper:
+            return vol, part, basket
+    # Артикул за хвостом таблицы — приблизительно: дальше каждые ~312 vol = +1 basket
+    extrapolated = 60 + (vol - 15485) // 312
+    return vol, part, max(extrapolated, 60)
 
 
 class WBClient:
@@ -154,6 +139,31 @@ class WBClient:
 
         # Истории нет — у нового товара ещё может не быть точек
         return []
+
+    async def find_image_url(self, article: int) -> str | None:
+        """Найти URL первой фотки товара.
+
+        Сначала пробуем basket по таблице. Если 404 — сканируем ±5 баскетов вокруг.
+        WB периодически добавляет новые баскеты, поэтому эмпирическая таблица может промазать.
+        """
+        vol, part, primary_basket = _basket_for_article(article)
+        # Кандидаты: основной угаданный, потом ±1, ±2, ..., ±5
+        offsets = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5]
+        for offset in offsets:
+            basket = primary_basket + offset
+            if basket < 1 or basket > 110:
+                continue
+            url = IMAGE_URL_TEMPLATE.format(
+                basket=basket, vol=vol, part=part, article=article
+            )
+            try:
+                response = await self._client.head(url)
+                if response.status_code == 200:
+                    return url
+            except httpx.HTTPError as exc:
+                logger.warning("wb_image_head_failed", url=url, error=str(exc))
+                continue
+        return None
 
     async def sleep_rate_limit(self) -> None:
         """Усыпиться между батчами для соблюдения rate limit."""

@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,32 +11,33 @@ from marketmon.wb.client import CardInfo, PricePoint
 
 
 async def upsert_product(session: AsyncSession, card: CardInfo) -> Product:
-    """Создать или обновить запись о товаре по данным с card.wb.ru."""
+    """Создать или обновить запись о товаре по данным с card.wb.ru.
+
+    image_url ставится один раз — при последующих обновлениях не затираем,
+    если в новой карточке его нет (parse_card v4 API не отдаёт фотку).
+    """
     now = datetime.now(UTC)
-    stmt = (
-        insert(Product)
-        .values(
-            wb_article=card.article,
-            name=card.name,
-            brand=card.brand,
-            image_url=card.image_url,
-            last_price=card.price,
-            last_in_stock=card.in_stock,
-            last_checked_at=now,
-        )
-        .on_conflict_do_update(
-            index_elements=["wb_article"],
-            set_={
-                "name": card.name,
-                "brand": card.brand,
-                "image_url": card.image_url,
-                "last_price": card.price,
-                "last_in_stock": card.in_stock,
-                "last_checked_at": now,
-            },
-        )
-        .returning(Product)
+    stmt = insert(Product).values(
+        wb_article=card.article,
+        name=card.name,
+        brand=card.brand,
+        image_url=card.image_url,
+        last_price=card.price,
+        last_in_stock=card.in_stock,
+        last_checked_at=now,
     )
+    stmt = stmt.on_conflict_do_update(
+        index_elements=["wb_article"],
+        set_={
+            "name": card.name,
+            "brand": card.brand,
+            # COALESCE: новое значение, если не NULL; иначе оставляем старое из БД
+            "image_url": func.coalesce(stmt.excluded.image_url, Product.image_url),
+            "last_price": card.price,
+            "last_in_stock": card.in_stock,
+            "last_checked_at": now,
+        },
+    ).returning(Product)
     result = await session.execute(stmt)
     return result.scalar_one()
 

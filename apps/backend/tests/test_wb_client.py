@@ -1,6 +1,8 @@
 """Тесты парсинга ответа card.wb.ru (v4 формат)."""
 
-from marketmon.wb.client import WBClient
+import pytest
+
+from marketmon.wb.client import WBClient, _basket_for_article
 
 
 def test_parse_v4_card_with_product_price() -> None:
@@ -86,3 +88,34 @@ def test_parse_card_falls_back_to_total_for_old_format() -> None:
     }
     card = WBClient._parse_card(raw)
     assert card.price == 250000
+
+
+@pytest.mark.parametrize(
+    "article,expected_basket",
+    [
+        # Эмпирически проверенные через HEAD-запросы к WB CDN
+        (544988575, 28),  # AirPods Pro 3, vol=5449
+        (863134366, 38),  # iPhone 17 Pro, vol=8631
+        # Граничные значения нескольких диапазонов
+        (12345678, 1),  # vol=123, очень старый артикул
+        (100000000, 4),  # vol=1000
+        (300000000, 17),  # vol=3000
+        (1500000000, 60),  # vol=15000 — край таблицы
+    ],
+)
+def test_basket_lookup(article: int, expected_basket: int) -> None:
+    _, _, basket = _basket_for_article(article)
+    assert basket == expected_basket, f"article {article} → basket {basket}, ожидали {expected_basket}"
+
+
+def test_basket_extrapolates_for_huge_articles() -> None:
+    """За хвостом таблицы — экстраполяция, не падение."""
+    _, _, basket = _basket_for_article(9999999999)  # vol=99999
+    assert basket >= 60
+
+
+def test_basket_returns_vol_and_part() -> None:
+    """Проверяем что vol и part считаются корректно."""
+    vol, part, _ = _basket_for_article(544988575)
+    assert vol == 5449
+    assert part == 544988
