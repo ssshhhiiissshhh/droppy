@@ -86,8 +86,18 @@ async def get_current_user_id(
 
 
 async def get_db() -> AsyncIterator[AsyncSession]:
+    """Сессия БД на один HTTP-запрос с авто-commit/rollback.
+
+    Без явного commit() все PATCH делали flush() и тихо откатывались
+    при закрытии сессии — настройки не сохранялись.
+    """
     async with SessionLocal() as session:
-        yield session
+        try:
+            yield session
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
 
 
 CurrentUserId = Depends(get_current_user_id)
