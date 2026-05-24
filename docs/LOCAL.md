@@ -40,6 +40,20 @@ npm run dev
 
 Если ERR_NGROK_3200 — значит ngrok-процесс не запущен (терминал 4).
 
+## VPN / прокси для бота
+
+`api.telegram.org` блокируется RKN для российских IP, поэтому без VPN бот молчит. Чтобы можно было разрабатывать без VPN, в `apps/backend/.env` есть `BOT_PROXY`:
+
+```env
+# HTTP-прокси
+BOT_PROXY=http://user:pass@host:port
+
+# или SOCKS5 (нужен aiohttp-socks, уже в зависимостях)
+BOT_PROXY=socks5://user:pass@host:port
+```
+
+Если поле пустое — бот ходит напрямую. На VPS вне РФ оставлять пустым.
+
 ## Полезное
 
 ```powershell

@@ -18,6 +18,10 @@ class Settings(BaseSettings):
 
     # Telegram
     bot_token: str = Field(..., description="Bot token из @BotFather")
+    # Прокси для бот-сессии (api.telegram.org). Нужен при разработке из РФ без VPN —
+    # RKN блокирует api.telegram.org. Форматы: http://user:pass@host:port,
+    # socks5://host:port. Пусто = без прокси.
+    bot_proxy: str | None = None
 
     # БД
     database_url: str = Field(

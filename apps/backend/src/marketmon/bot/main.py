@@ -2,6 +2,7 @@
 
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
+from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.enums import ParseMode
 
 from marketmon.bot.handlers import add_product, fallback, list_products, start
@@ -10,9 +11,13 @@ from marketmon.config import settings
 
 
 def create_bot() -> Bot:
+    # Прокси нужен при разработке из РФ без VPN — RKN блокирует api.telegram.org.
+    # На VPS вне РФ оставить BOT_PROXY пустым.
+    session = AiohttpSession(proxy=settings.bot_proxy) if settings.bot_proxy else None
     return Bot(
         token=settings.bot_token,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
+        session=session,
     )
 
 
