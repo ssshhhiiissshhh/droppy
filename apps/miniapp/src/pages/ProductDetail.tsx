@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { api, NOTIFY_OPTIONS, wildberriesProductUrl } from "@/api/client";
@@ -7,6 +7,13 @@ import { PriceChart } from "@/components/PriceChart";
 import { PriceDeltaPill } from "@/components/PriceDeltaPill";
 import { formatRub, priceDelta } from "@/lib/format";
 import { hapticImpact, hapticNotify } from "@/lib/telegram";
+
+const RANGE_OPTIONS = [
+  { value: 7, label: "7д" },
+  { value: 30, label: "30д" },
+  { value: 90, label: "90д" },
+  { value: 365, label: "год" },
+] as const;
 
 export function ProductDetail() {
   const { article } = useParams<{ article: string }>();
@@ -19,9 +26,19 @@ export function ProductDetail() {
     queryFn: () => api.listSubscriptions(),
   });
 
+  // Период истории цены. Сохраняем в localStorage, чтобы при возвращении в карточку
+  // выбор оставался — иначе раздражает каждый раз переключать на 7д.
+  const [rangeDays, setRangeDays] = useState<number>(() => {
+    const saved = Number(localStorage.getItem("history_range_days"));
+    return RANGE_OPTIONS.some((o) => o.value === saved) ? saved : 90;
+  });
+  useEffect(() => {
+    localStorage.setItem("history_range_days", String(rangeDays));
+  }, [rangeDays]);
+
   const historyQuery = useQuery({
-    queryKey: ["history", numericArticle, 365],
-    queryFn: () => api.getProductHistory(numericArticle, 365),
+    queryKey: ["history", numericArticle, rangeDays],
+    queryFn: () => api.getProductHistory(numericArticle, rangeDays),
     enabled: !Number.isNaN(numericArticle),
   });
 
@@ -149,7 +166,28 @@ export function ProductDetail() {
 
       {/* График */}
       <div className="rounded-2xl border border-tg-secondary-bg p-3">
-        <div className="text-[13px] font-medium mb-1">История цены</div>
+        <div className="flex items-center justify-between mb-2">
+          <div className="text-[13px] font-medium">История цены</div>
+          <div className="flex bg-tg-secondary-bg rounded-lg p-0.5 gap-0.5">
+            {RANGE_OPTIONS.map((opt) => {
+              const isOn = rangeDays === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  onClick={() => {
+                    hapticImpact();
+                    setRangeDays(opt.value);
+                  }}
+                  className={`px-2 py-0.5 rounded text-[10px] transition ${
+                    isOn ? "bg-tg-bg text-tg-text font-medium shadow-sm" : "text-tg-hint"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <PriceChart
           history={historyQuery.data ?? []}
           addedAtIso={sub.added_at}
