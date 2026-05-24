@@ -41,6 +41,11 @@ async def poll_prices_job(bot: Bot) -> None:
     - дополнительно — раз в сутки даже если цена не менялась, чтобы график за
       короткие периоды (7д) был содержательным. WB сам отдаёт точки раз в неделю,
       поэтому без daily-snapshot за стабильную неделю на графике 0 точек.
+
+    Когда товар исчезает с WB (`card.price is None`):
+    - не затираем Product.last_price (сохраняем последнюю известную цену);
+    - не пишем точку в price_history (иначе на графике скачок в 0₽);
+    - обновляем last_in_stock=False, чтобы карточка показывала "нет в наличии".
     """
     async with get_session() as session:
         stale = (
@@ -85,7 +90,9 @@ async def poll_prices_job(bot: Bot) -> None:
             db_product = await session.get(Product, product.wb_article)
             if db_product is None:
                 continue
-            db_product.last_price = card.price
+            # Сохраняем последнюю известную цену — не затираем None'ом при исчезновении.
+            if card.price is not None:
+                db_product.last_price = card.price
             db_product.last_in_stock = card.in_stock
             db_product.last_checked_at = now
 
@@ -97,6 +104,8 @@ async def poll_prices_job(bot: Bot) -> None:
                 )
                 should_snapshot = not has_recent
 
+            # price=None означает "товар исчез" — в историю такие точки не пишем,
+            # иначе график получит ложный минимум.
             if should_snapshot and card.price is not None:
                 session.add(
                     PriceHistory(

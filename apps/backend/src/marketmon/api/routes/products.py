@@ -78,7 +78,13 @@ async def get_product_history(
     since = datetime.now(UTC) - timedelta(days=max(1, range_days))
     stmt = (
         select(PriceHistory)
-        .where(PriceHistory.product_id == article, PriceHistory.observed_at >= since)
+        .where(
+            PriceHistory.product_id == article,
+            PriceHistory.observed_at >= since,
+            # price=0 - шум от старой логики (когда товар исчезал, в историю писался ноль).
+            # На графике такие точки выглядят как ложный скачок до нуля.
+            PriceHistory.price > 0,
+        )
         .order_by(PriceHistory.observed_at.asc())
     )
     rows = (await session.execute(stmt)).scalars().all()
