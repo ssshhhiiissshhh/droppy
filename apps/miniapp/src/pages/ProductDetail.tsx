@@ -201,10 +201,17 @@ export function ProductDetail() {
           <div className="flex items-center gap-2">
             <input
               autoFocus
-              type="number"
-              inputMode="numeric"
+              // type=text + inputMode=decimal: на десктопе можно вводить с клавиатуры,
+              // на мобиле появляется цифровая раскладка. type=number ловит десктопные
+              // стрелочки и мешает нормальному вводу.
+              type="text"
+              inputMode="decimal"
+              pattern="[0-9]*[.,]?[0-9]*"
               value={targetDraft}
-              onChange={(e) => setTargetDraft(e.target.value)}
+              onChange={(e) => {
+                const cleaned = e.target.value.replace(/[^0-9.,]/g, "");
+                setTargetDraft(cleaned);
+              }}
               placeholder="₽ — оставь пусто, чтобы убрать"
               className="flex-1 bg-tg-secondary-bg rounded-lg px-3 py-2 text-sm outline-none"
               onKeyDown={(e) => {
