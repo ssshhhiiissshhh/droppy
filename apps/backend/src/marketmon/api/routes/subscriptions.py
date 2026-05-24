@@ -13,6 +13,8 @@ from marketmon.wb import WBClient
 
 router = APIRouter(prefix="/subscriptions", tags=["subscriptions"])
 
+ALLOWED_NOTIFY = {"any_drop", "drop_5pct", "drop_10pct", "below_target"}
+
 
 class SubscriptionItem(BaseModel):
     article: int
@@ -33,6 +35,8 @@ class AddSubscriptionRequest(BaseModel):
 
 
 class UpdateSubscriptionRequest(BaseModel):
+    # target_price — три состояния: не передано (не трогаем), null (очистить), int (установить).
+    # Поэтому в роуте проверяем через model_fields_set, а не `is not None`.
     target_price: int | None = Field(default=None, ge=0)
     notify_on: str | None = None
     paused: bool | None = None
@@ -132,11 +136,18 @@ async def update_subscription(
     if sub is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Subscription not found")
 
-    if payload.target_price is not None:
+    fields_set = payload.model_fields_set
+    if "target_price" in fields_set:
+        # Может быть int (поставить цель) или None (очистить)
         sub.target_price = payload.target_price
-    if payload.notify_on is not None:
+    if "notify_on" in fields_set and payload.notify_on is not None:
+        if payload.notify_on not in ALLOWED_NOTIFY:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                f"notify_on must be one of {sorted(ALLOWED_NOTIFY)}",
+            )
         sub.notify_on = payload.notify_on
-    if payload.paused is not None:
+    if "paused" in fields_set and payload.paused is not None:
         sub.paused = payload.paused
 
     await session.flush()
