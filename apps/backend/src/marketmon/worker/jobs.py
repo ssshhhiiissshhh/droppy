@@ -1,6 +1,6 @@
 """Периодические задачи: опрос цен и рассылка уведомлений."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import structlog
 from aiogram import Bot
@@ -18,8 +18,30 @@ from marketmon.wb import WBClient
 logger = structlog.get_logger(__name__)
 
 
+async def _has_history_point_within(
+    session, product_id: int, now: datetime, window: timedelta
+) -> bool:
+    """Есть ли у товара точка истории за последние `window`?"""
+    stmt = (
+        select(PriceHistory.observed_at)
+        .where(
+            PriceHistory.product_id == product_id,
+            PriceHistory.observed_at >= now - window,
+        )
+        .limit(1)
+    )
+    return (await session.execute(stmt)).first() is not None
+
+
 async def poll_prices_job(bot: Bot) -> None:
-    """Опросить N самых "старых" товаров на WB и обновить их состояние."""
+    """Опросить N самых "старых" товаров на WB и обновить их состояние.
+
+    Запись в price_history:
+    - всегда при изменении цены или статуса наличия;
+    - дополнительно — раз в сутки даже если цена не менялась, чтобы график за
+      короткие периоды (7д) был содержательным. WB сам отдаёт точки раз в неделю,
+      поэтому без daily-snapshot за стабильную неделю на графике 0 точек.
+    """
     async with get_session() as session:
         stale = (
             (
@@ -54,7 +76,7 @@ async def poll_prices_job(bot: Bot) -> None:
         old_price = product.last_price
         old_in_stock = product.last_in_stock
 
-        # Запись в историю — только если поменялось
+        # Запись в историю — если поменялось ИЛИ если за сутки не было ни одной точки
         price_changed = card.price is not None and card.price != old_price
         stock_changed = card.in_stock != old_in_stock
 
@@ -67,17 +89,25 @@ async def poll_prices_job(bot: Bot) -> None:
             db_product.last_in_stock = card.in_stock
             db_product.last_checked_at = now
 
-            if price_changed or stock_changed:
+            should_snapshot = price_changed or stock_changed
+            if not should_snapshot and card.price is not None:
+                # Точки за последние 24ч нет — пишем daily snapshot
+                has_recent = await _has_history_point_within(
+                    session, product.wb_article, now, timedelta(hours=24)
+                )
+                should_snapshot = not has_recent
+
+            if should_snapshot and card.price is not None:
                 session.add(
                     PriceHistory(
                         product_id=product.wb_article,
                         observed_at=now,
-                        price=card.price or 0,
+                        price=card.price,
                         in_stock=card.in_stock,
                     )
                 )
 
-            # Найдём всех подписчиков и обработаем
+            # Алерты — только при реальном изменении (не на daily snapshot)
             if price_changed or stock_changed:
                 subs = (
                     (
