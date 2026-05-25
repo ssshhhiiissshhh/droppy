@@ -1,0 +1,19 @@
+# Caddy сам получает Let's Encrypt сертификат, сам редиректит http→https.
+# Доменное имя берётся из переменной API_DOMAIN (см. docker-compose.yml).
+
+{$API_DOMAIN} {
+    encode gzip zstd
+
+    # Передаём реальный IP клиента в FastAPI
+    reverse_proxy backend:8000 {
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+    }
+
+    # Базовые security-заголовки
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+    }
+}

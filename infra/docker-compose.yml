@@ -5,7 +5,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: droppy
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-droppy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: droppy
     volumes:
       - droppy_pg:/var/lib/postgresql/data
@@ -23,21 +23,45 @@ services:
     restart: unless-stopped
     environment:
       BOT_TOKEN: ${BOT_TOKEN}
-      DATABASE_URL: postgresql+asyncpg://droppy:${POSTGRES_PASSWORD:-droppy}@postgres:5432/droppy
-      CORS_ORIGINS: ${CORS_ORIGINS:-https://droppy-miniapp.vercel.app}
+      # Прокси для api.telegram.org — нужен только если VPS в РФ
+      BOT_PROXY: ${BOT_PROXY:-}
+      DATABASE_URL: postgresql+asyncpg://droppy:${POSTGRES_PASSWORD}@postgres:5432/droppy
+      CORS_ORIGINS: ${CORS_ORIGINS}
+      MINIAPP_URL: ${MINIAPP_URL:-}
       ENV: prod
       SENTRY_DSN: ${SENTRY_DSN:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     depends_on:
       postgres:
         condition: service_healthy
-    ports:
-      - "8000:8000"
+    # Бэкенд НЕ публикуется наружу — только Caddy дотягивается через docker-сеть
+    expose:
+      - "8000"
+    # Прогоняем миграции и стартуем бота + API
+    command: sh -c "uv run alembic upgrade head && uv run python -m marketmon.app"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0) if urllib.request.urlopen('http://localhost:8000/health').status==200 else sys.exit(1)"]
       interval: 30s
       timeout: 5s
       retries: 3
 
+  caddy:
+    image: caddy:2-alpine
+    container_name: droppy-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      API_DOMAIN: ${API_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+
 volumes:
   droppy_pg:
+  caddy_data:
+  caddy_config:
