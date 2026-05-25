@@ -7,9 +7,15 @@ services:
       POSTGRES_PASSWORD: droppy
       POSTGRES_DB: droppy
     ports:
-      - "5432:5432"
+      # Биндим на 5433, чтобы не конфликтовать с системным Postgres
+      - "5433:5432"
     volumes:
       - droppy_pg_dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U droppy -d droppy"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
 
 volumes:
   droppy_pg_dev:
