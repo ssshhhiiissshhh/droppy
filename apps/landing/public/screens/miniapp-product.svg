@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" role="img" aria-label="Droppy mini app product detail screen">
+  <defs>
+    <linearGradient id="photo" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#f8fafc"/>
+      <stop offset="1" stop-color="#e0f2fe"/>
+    </linearGradient>
+    <linearGradient id="area" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#60a5fa" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#60a5fa" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="390" height="844" fill="#ffffff"/>
+  <text x="27" y="38" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#2481cc">‹ Назад</text>
+  <text x="195" y="38" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" font-weight="500" fill="#111827">Товар</text>
+  <path d="M353 25h12v12M349 41l17-17M362 42v8a4 4 0 0 1-4 4h-23a4 4 0 0 1-4-4V27a4 4 0 0 1 4-4h8" fill="none" stroke="#2481cc" stroke-width="2"/>
+
+  <rect x="12" y="62" width="366" height="229" rx="18" fill="url(#photo)"/>
+  <path d="M103 215c38-54 76-88 113-102 37-15 69-8 96 20" fill="none" stroke="#38bdf8" stroke-width="14" stroke-linecap="round" opacity=".45"/>
+  <path d="M130 215c27-37 58-62 92-75" fill="none" stroke="#a78bfa" stroke-width="11" stroke-linecap="round" opacity=".55"/>
+  <circle cx="266" cy="130" r="22" fill="#fef3c7"/>
+
+  <text x="12" y="322" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="15" font-weight="500" fill="#111827">Кроссовки ASICS Gel-Lyte III</text>
+  <text x="12" y="345" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="12" fill="#8a8a8a">ASICS</text>
+  <text x="12" y="392" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="32" font-weight="500" fill="#111827">7 490 ₽</text>
+  <text x="133" y="392" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#8a8a8a" text-decoration="line-through">12 100 ₽</text>
+  <rect x="12" y="410" width="124" height="27" rx="13.5" fill="#dcfce7"/>
+  <text x="28" y="428" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="500" fill="#047857">дешевле на 38%</text>
+
+  <rect x="12" y="458" width="366" height="184" rx="18" fill="#ffffff" stroke="#f4f4f5"/>
+  <text x="28" y="488" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="500" fill="#111827">История цены</text>
+  <rect x="250" y="471" width="106" height="28" rx="9" fill="#f4f4f5"/>
+  <rect x="302" y="474" width="24" height="22" rx="7" fill="#ffffff"/>
+  <text x="262" y="490" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="10" fill="#8a8a8a">7д</text>
+  <text x="283" y="490" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="10" fill="#8a8a8a">30д</text>
+  <text x="309" y="490" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="10" fill="#111827">90д</text>
+  <text x="333" y="490" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="10" fill="#8a8a8a">год</text>
+  <path d="M35 604 L78 572 L121 591 L164 538 L207 559 L250 516 L293 545 L348 506 L348 621 L35 621 Z" fill="url(#area)"/>
+  <path d="M35 604 L78 572 L121 591 L164 538 L207 559 L250 516 L293 545 L348 506" fill="none" stroke="#2481cc" stroke-width="3" stroke-linecap="round"/>
+  <path d="M214 512v109" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <path d="M35 551h313" stroke="#22c55e" stroke-width="1.5" stroke-dasharray="5 5"/>
+
+  <rect x="12" y="656" width="366" height="52" rx="14" fill="#ffffff" stroke="#f4f4f5"/>
+  <text x="42" y="688" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#111827">Целевая цена</text>
+  <text x="311" y="688" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#2481cc">7 500 ₽ ›</text>
+  <circle cx="27" cy="682" r="8" fill="none" stroke="#999999" stroke-width="2"/>
+
+  <text x="24" y="731" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" fill="#8a8a8a">Уведомлять</text>
+  <rect x="12" y="742" width="366" height="40" rx="14" fill="#f4f4f5"/>
+  <rect x="196" y="746" width="82" height="32" rx="10" fill="#ffffff"/>
+  <text x="56" y="767" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" text-anchor="middle" fill="#8a8a8a">любое</text>
+  <text x="144" y="767" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" text-anchor="middle" fill="#8a8a8a">−5%</text>
+  <text x="237" y="767" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" text-anchor="middle" fill="#111827">−10%</text>
+  <text x="331" y="767" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" text-anchor="middle" fill="#8a8a8a">цель</text>
+</svg>

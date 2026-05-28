@@ -1,18 +1,45 @@
 ---
 interface Props {
   title?: string;
+  description?: string;
 }
-const { title = "Droppy — мониторинг цен на Wildberries" } = Astro.props;
+const {
+  title = "Droppy — мониторинг цен на Wildberries в Telegram",
+  description = "Telegram Mini App, который следит за ценами на Wildberries. Полная история, target price, уведомления о реальных скидках. Без установки.",
+} = Astro.props;
 ---
 <!doctype html>
-<html lang="ru">
+<html lang="ru" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Droppy следит за ценами на Wildberries и присылает уведомления, когда цена упала. Telegram Mini App." />
+    <meta name="theme-color" content="#07080b" />
+    <meta name="description" content={description} />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content="https://droppy.app" />
+    <meta property="og:site_name" content="Droppy" />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23a78bfa'/%3E%3Cstop offset='1' stop-color='%2338bdf8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M12 2C12 2 4 11 4 16a8 8 0 1 0 16 0c0-5-8-14-8-14z' fill='url(%23g)'/%3E%3C/svg%3E" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+
     <title>{title}</title>
   </head>
-  <body class="bg-white text-zinc-900 antialiased">
+  <body class="bg-[#07080b] text-zinc-100 antialiased font-sans selection:bg-violet-500/30">
     <slot />
   </body>
 </html>

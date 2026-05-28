@@ -2,60 +2,525 @@
 import Layout from "../layouts/Layout.astro";
 
 const BOT_LINK = "https://t.me/droppy_poppy_bot";
+
+const features = [
+  {
+    n: "01",
+    tag: "ИСТОРИЯ",
+    title: "С момента появления товара",
+    desc: "У конкурентов график начинается с момента подписки. Droppy подтягивает полный исторический ряд через WB-basket — настоящий минимум и максимум за всё время.",
+    color: "text-violet-300",
+    size: "md:col-span-3 md:row-span-2",
+    chart: true,
+  },
+  {
+    n: "02",
+    tag: "ВВОД",
+    title: "Перешли — добавлено",
+    desc: "Никакого копирования артикула. Кнопка «Поделиться» в WB → @droppy.",
+    color: "text-sky-300",
+    size: "md:col-span-3",
+  },
+  {
+    n: "03",
+    tag: "TARGET",
+    title: "Цена-цель",
+    desc: "Пинг прилетит только когда товар реально опустится до желаемой цифры.",
+    color: "text-emerald-300",
+    size: "md:col-span-2",
+  },
+  {
+    n: "04",
+    tag: "",
+    title: "12 350 ₽",
+    desc: "сэкономили в среднем за месяц",
+    color: "text-pink-300",
+    size: "md:col-span-1",
+    big: true,
+  },
+  {
+    n: "05",
+    tag: "АНТИ-ФЕЙК",
+    title: "Реальная скидка, а не нарисованная",
+    desc: "Сверяем «зачёркнутую» цену с настоящим историческим максимумом за 30/90/365 дней.",
+    color: "text-amber-300",
+    size: "md:col-span-3",
+  },
+  {
+    n: "06",
+    tag: "TELEGRAM-NATIVE",
+    title: "Шаринг товара в один тап",
+    desc: "Любой товар можно отправить другу через deep-link — он открывает мини-апп и добавляет одним нажатием.",
+    color: "text-sky-300",
+    size: "md:col-span-3",
+  },
+];
+
+const futureItems = [
+  "Ozon",
+  "Яндекс.Маркет",
+  "Мегамаркет",
+  "ML-прогноз цены",
+  "Экспорт CSV",
+  "Telegram Stars подписка",
+  "Промо-канал лучших скидок",
+];
+
+const faq = [
+  {
+    q: "Это бесплатно?",
+    a: "Да. Базовые фичи останутся бесплатными. Подписка через Telegram Stars даст увеличенные лимиты, ML-прогноз и более частые проверки цен.",
+  },
+  {
+    q: "Что от меня нужно?",
+    a: "Только Telegram. Авторизация в Wildberries не требуется. Мы не оформляем заказы и не имеем доступа к вашему аккаунту WB.",
+  },
+  {
+    q: "Когда добавите Ozon?",
+    a: "После стабилизации Wildberries. План — Q4 2026 / Q1 2027. Дальше — Яндекс.Маркет и Мегамаркет.",
+  },
+  {
+    q: "Как часто обновляется цена?",
+    a: "В MVP — раз в несколько часов. По подписке появятся проверки каждые 15–30 минут для нестабильных товаров.",
+  },
+  {
+    q: "Какой лимит на товары?",
+    a: "Стартовый лимит — 20 товаров. За каждого приглашённого друга +5 слотов.",
+  },
+];
 ---
 
 <Layout>
-  <main class="max-w-3xl mx-auto px-6 py-16 space-y-16">
-    <section class="text-center space-y-6">
-      <h1 class="text-5xl font-bold tracking-tight">Droppy</h1>
-      <p class="text-xl text-zinc-600 max-w-xl mx-auto">
-        Следит за ценами на Wildberries и пишет, когда цена упала.
-        Внутри Telegram, без установки приложения.
-      </p>
-      <a
-        href={BOT_LINK}
-        class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-zinc-900 text-white font-medium hover:bg-zinc-800 transition"
-      >
-        Открыть в Telegram →
+  <style is:global>
+    body { background: #07080b; }
+    .aurora::before {
+      content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(124,58,237,.35), transparent 40%),
+        radial-gradient(circle at 80% 20%, rgba(56,189,248,.30), transparent 45%),
+        radial-gradient(circle at 50% 60%, rgba(236,72,153,.18), transparent 50%);
+      filter: blur(40px);
+    }
+    .noise::after {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence baseFrequency='.9' numOctaves='2'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/></svg>");
+      opacity: .04; mix-blend-mode: overlay;
+    }
+    .glass { background: rgba(255,255,255,.03); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,.06); }
+    .glass-strong { background: rgba(255,255,255,.06); backdrop-filter: blur(30px); border: 1px solid rgba(255,255,255,.1); }
+    .pill { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
+    .text-grad {
+      background: linear-gradient(135deg, #fff 10%, #c4b5fd 50%, #38bdf8 90%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .gradient-border { position: relative; }
+    .gradient-border::before {
+      content: ''; position: absolute; inset: 0; padding: 1px; border-radius: inherit;
+      background: linear-gradient(135deg, rgba(124,58,237,.5), rgba(56,189,248,.3), rgba(255,255,255,.05));
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none;
+    }
+    .phone {
+      border-radius: 44px;
+      background: linear-gradient(180deg, #1c1d22, #0a0a0d);
+      box-shadow:
+        inset 0 0 0 2px rgba(255,255,255,.05),
+        0 60px 80px -40px rgba(124,58,237,.3),
+        0 0 0 1px rgba(255,255,255,.08);
+      padding: 12px;
+    }
+    .phone-screen { border-radius: 32px; background: #0a0b10; overflow: hidden; }
+    .notch {
+      position: absolute; top: 18px; left: 50%; transform: translateX(-50%);
+      width: 110px; height: 26px; background: #000; border-radius: 999px; z-index: 5;
+    }
+    .marquee-track { display: flex; gap: 60px; animation: marquee 35s linear infinite; }
+    @keyframes marquee { to { transform: translateX(-50%); } }
+    .price-line { stroke-dasharray: 800; stroke-dashoffset: 800; animation: draw 3s ease forwards; }
+    @keyframes draw { to { stroke-dashoffset: 0; } }
+    .float { animation: float 6s ease-in-out infinite; }
+    @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  </style>
+
+  <!-- NAV -->
+  <header class="fixed top-3 left-1/2 -translate-x-1/2 z-50 w-[min(98%,1080px)]">
+    <div class="glass-strong rounded-full px-5 h-12 flex items-center justify-between">
+      <a href="#" class="flex items-center gap-2 font-semibold tracking-tight">
+        <img src="/droppy-avatar.png" alt="" class="w-7 h-7 rounded-lg" />
+        Droppy
       </a>
-    </section>
+      <nav class="hidden md:flex items-center gap-6 text-sm text-zinc-400">
+        <a href="#features" class="hover:text-white transition">Возможности</a>
+        <a href="#demo" class="hover:text-white transition">Демо</a>
+        <a href="#roadmap" class="hover:text-white transition">Roadmap</a>
+        <a href="#faq" class="hover:text-white transition">FAQ</a>
+      </nav>
+      <a href={BOT_LINK}
+         class="text-sm px-3.5 py-1.5 rounded-full bg-white text-black font-medium hover:bg-zinc-200 transition">
+        Telegram →
+      </a>
+    </div>
+  </header>
 
-    <section class="grid sm:grid-cols-3 gap-6">
-      <div class="space-y-2">
-        <div class="text-2xl">📉</div>
-        <h3 class="font-semibold">Уведомления о падении</h3>
-        <p class="text-sm text-zinc-600">
-          Пришлём в Telegram, когда цена упадёт ниже желаемой.
+  <!-- HERO -->
+  <section class="relative aurora noise overflow-hidden pt-32 pb-12">
+    <div class="relative z-10 max-w-7xl mx-auto px-6 grid lg:grid-cols-12 gap-10 items-center">
+      <div class="lg:col-span-7">
+        <div class="inline-flex items-center gap-2 pill rounded-full px-3 py-1 font-mono text-xs text-zinc-300 mb-7">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          НАСТОЯЩИЕ СКИДКИ В TELEGRAM
+        </div>
+        <h1 class="text-6xl md:text-8xl font-black tracking-[-0.03em] leading-[0.95]">
+          Цены WB,<br/>
+          <span class="text-grad">как есть.</span>
+        </h1>
+        <p class="mt-7 text-xl text-zinc-300/80 max-w-xl">
+          Droppy подтягивает полную историю цены товара на Wildberries и пишет в Telegram, когда падение реальное — а не нарисованное.
+        </p>
+        <div class="mt-10 flex flex-wrap items-center gap-3">
+          <a href={BOT_LINK}
+             class="group inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white text-black font-semibold hover:scale-[1.02] transition">
+            Открыть в Telegram
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" class="group-hover:translate-x-0.5 transition"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </a>
+          <a href="#demo" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-full pill text-zinc-100 hover:bg-white/10 transition">
+            Посмотреть демо
+          </a>
+        </div>
+        <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-zinc-500 font-mono">
+          <span>● MVP запущен</span>
+          <span>● 100% бесплатно</span>
+          <span>● Без установки</span>
+        </div>
+      </div>
+
+      <!-- Phone mockup -->
+      <div class="lg:col-span-5 relative flex justify-center float">
+        <div class="phone w-[300px] relative">
+          <div class="notch"></div>
+          <div class="phone-screen aspect-[9/19.5] p-5 pt-12">
+            <div class="flex items-center justify-between mb-5">
+              <div class="text-xs font-mono text-zinc-500">DROPPY</div>
+              <div class="text-xs font-mono text-zinc-500">14:02</div>
+            </div>
+            <div class="text-zinc-500 text-xs font-mono">СЭКОНОМЛЕНО</div>
+            <div class="text-3xl font-bold mt-1">12 350 ₽</div>
+            <div class="text-xs text-emerald-400 font-mono mt-1">↑ за 18 покупок</div>
+            <div class="mt-5">
+              <svg viewBox="0 0 280 70" class="w-full">
+                <defs>
+                  <linearGradient id="ph-grad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#a78bfa" stop-opacity=".5"/>
+                    <stop offset="1" stop-color="#a78bfa" stop-opacity="0"/>
+                  </linearGradient>
+                </defs>
+                <path d="M0 50 L40 45 L80 60 L120 30 L160 40 L200 20 L240 35 L280 15 L280 70 L0 70 Z" fill="url(#ph-grad)"/>
+                <path class="price-line" d="M0 50 L40 45 L80 60 L120 30 L160 40 L200 20 L240 35 L280 15" stroke="#a78bfa" stroke-width="2" fill="none"/>
+              </svg>
+            </div>
+            <div class="mt-5 space-y-2 text-xs">
+              <div class="flex justify-between p-3 rounded-xl bg-white/5">
+                <div>
+                  <div class="font-medium">Asics Gel-Lyte III</div>
+                  <div class="text-zinc-500 font-mono">7 990 ₽</div>
+                </div>
+                <div class="text-emerald-300 font-mono">−38%</div>
+              </div>
+              <div class="flex justify-between p-3 rounded-xl bg-white/5">
+                <div>
+                  <div class="font-medium">Robot.vacuum X10</div>
+                  <div class="text-zinc-500 font-mono">19 200 ₽</div>
+                </div>
+                <div class="text-emerald-300 font-mono">−22%</div>
+              </div>
+              <div class="flex justify-between p-3 rounded-xl bg-sky-500/10 border border-sky-400/20">
+                <div>
+                  <div class="font-medium">Книга «Sapiens»</div>
+                  <div class="text-sky-300 font-mono">пинг: цель достигнута</div>
+                </div>
+                <div class="text-sky-300 font-mono">↓</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="absolute -left-6 top-20 glass rounded-2xl p-3 hidden md:flex items-center gap-2 text-xs">
+          <div class="w-8 h-8 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-300">📉</div>
+          <div>
+            <div class="text-zinc-200">Цена упала</div>
+            <div class="text-zinc-500 font-mono">7 200 → <b class="text-emerald-300">6 890 ₽</b></div>
+          </div>
+        </div>
+        <div class="absolute -right-4 bottom-16 glass rounded-2xl p-3 hidden md:flex items-center gap-2 text-xs">
+          <div class="w-8 h-8 rounded-full bg-sky-500/20 flex items-center justify-center text-sky-300">⚡</div>
+          <div>
+            <div class="text-zinc-200">Цель достигнута</div>
+            <div class="text-zinc-500 font-mono">target 7 500 ₽</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Marquee strip -->
+    <div class="relative z-10 mt-20 border-y border-white/5 py-6 overflow-hidden">
+      <div class="marquee-track font-mono text-sm uppercase tracking-widest text-zinc-500 whitespace-nowrap">
+        <span>· История цен с самого начала</span>
+        <span>· Пересылка вместо артикула</span>
+        <span>· Target price</span>
+        <span>· Дашборд экономии</span>
+        <span>· Анти-фейк скидок</span>
+        <span>· Шаринг товара в один тап</span>
+        <span>· История цен с самого начала</span>
+        <span>· Пересылка вместо артикула</span>
+        <span>· Target price</span>
+        <span>· Дашборд экономии</span>
+        <span>· Анти-фейк скидок</span>
+        <span>· Шаринг товара в один тап</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ANTI-FAKE COMPARISON -->
+  <section class="relative py-28 overflow-hidden">
+    <div class="absolute inset-0 bg-gradient-to-b from-violet-950/20 to-transparent"></div>
+    <div class="relative max-w-5xl mx-auto px-6">
+      <div class="text-center mb-14">
+        <div class="font-mono text-xs text-zinc-500 mb-3 tracking-widest">// ВНЕ TELEGRAM</div>
+        <h2 class="text-4xl md:text-6xl font-bold tracking-tight">
+          Большинство «скидок» <br/>
+          <span class="text-grad">даже не скидки</span>.
+        </h2>
+        <p class="mt-5 text-zinc-400 max-w-xl mx-auto">
+          Зачёркнутая цена выкручивается перед распродажей. Конкуренты копят историю с момента подписки и тоже её не видят.
         </p>
       </div>
-      <div class="space-y-2">
-        <div class="text-2xl">📊</div>
-        <h3 class="font-semibold">История с самого начала</h3>
-        <p class="text-sm text-zinc-600">
-          Подтягиваем график цены за всё время — увидите настоящий минимум.
-        </p>
+      <div class="grid md:grid-cols-2 gap-5">
+        <div class="glass gradient-border rounded-3xl p-7 relative">
+          <div class="font-mono text-xs text-rose-300 mb-3">// WB ВИТРИНА</div>
+          <div class="text-3xl font-semibold mb-1"><span class="line-through text-zinc-500">19 990 ₽</span></div>
+          <div class="text-4xl font-bold">7 990 ₽</div>
+          <div class="inline-block mt-3 px-2.5 py-1 rounded bg-rose-500/20 text-rose-300 font-mono text-xs">−60%</div>
+          <p class="text-sm text-zinc-500 mt-5">Это было на витрине минуту назад.</p>
+        </div>
+        <div class="glass gradient-border rounded-3xl p-7 relative">
+          <div class="font-mono text-xs text-emerald-300 mb-3">// DROPPY ИСТОРИЯ</div>
+          <div class="text-3xl font-semibold mb-1"><span class="line-through text-zinc-500">9 100 ₽</span></div>
+          <div class="text-4xl font-bold">7 990 ₽</div>
+          <div class="inline-block mt-3 px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 font-mono text-xs">−12% (реально)</div>
+          <p class="text-sm text-zinc-500 mt-5">Реальный максимум за 90 дней — не выдуманный.</p>
+        </div>
       </div>
-      <div class="space-y-2">
-        <div class="text-2xl">🎁</div>
-        <h3 class="font-semibold">Просто переслать ссылку</h3>
-        <p class="text-sm text-zinc-600">
-          Никакого копирования артикула — пересылаешь товар в бот, и готово.
-        </p>
+    </div>
+  </section>
+
+  <!-- FEATURES BENTO -->
+  <section id="features" class="py-28 relative">
+    <div class="max-w-6xl mx-auto px-6">
+      <div class="text-center mb-14">
+        <div class="font-mono text-xs text-zinc-500 mb-3 tracking-widest">// ВОЗМОЖНОСТИ</div>
+        <h2 class="text-4xl md:text-6xl font-bold tracking-tight">Шесть фич, которые<br/>работают на вас.</h2>
       </div>
-    </section>
 
-    <section class="space-y-4">
-      <h2 class="text-2xl font-semibold">Как работает</h2>
-      <ol class="space-y-3 text-zinc-700">
-        <li>1. Открываешь Droppy в Telegram</li>
-        <li>2. Шлёшь ссылку или артикул товара с Wildberries</li>
-        <li>3. Видишь график цены и текущий статус</li>
-        <li>4. Получаешь уведомление, когда цена упала</li>
-      </ol>
-    </section>
+      <div class="grid md:grid-cols-6 gap-4 md:auto-rows-[200px]">
+        {features.map((f) => (
+          <div class={`glass rounded-3xl p-7 relative overflow-hidden flex flex-col ${f.size}`}>
+            <div class={`font-mono text-xs mb-2 ${f.color}`}>
+              {f.tag ? `${f.n} · ${f.tag}` : f.n}
+            </div>
+            {f.big ? (
+              <div class="mt-auto">
+                <div class="text-3xl font-bold">{f.title}</div>
+                <div class="text-xs text-zinc-400 mt-1">{f.desc}</div>
+              </div>
+            ) : (
+              <>
+                <h3 class="text-xl md:text-2xl font-semibold mb-2">{f.title}</h3>
+                <p class="text-sm text-zinc-400">{f.desc}</p>
+              </>
+            )}
+            {f.chart && (
+              <svg viewBox="0 0 400 120" class="mt-auto w-full">
+                <defs>
+                  <linearGradient id="f1-area" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#a78bfa" stop-opacity=".4"/>
+                    <stop offset="1" stop-color="#a78bfa" stop-opacity="0"/>
+                  </linearGradient>
+                </defs>
+                <path d="M0 80 L40 70 L80 90 L120 50 L160 70 L200 30 L240 50 L280 20 L320 40 L360 25 L400 10 L400 120 L0 120 Z" fill="url(#f1-area)"/>
+                <path d="M0 80 L40 70 L80 90 L120 50 L160 70 L200 30 L240 50 L280 20 L320 40 L360 25 L400 10" stroke="#a78bfa" stroke-width="2" fill="none"/>
+              </svg>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
 
-    <footer class="text-sm text-zinc-500 text-center pt-8 border-t border-zinc-200">
-      <p>Droppy © 2026. Не аффилирован с Wildberries.</p>
-    </footer>
-  </main>
+  <!-- DEMO 3-up -->
+  <section id="demo" class="py-28 relative overflow-hidden">
+    <div class="absolute inset-0 aurora opacity-50"></div>
+    <div class="relative max-w-6xl mx-auto px-6">
+      <div class="text-center mb-14">
+        <div class="font-mono text-xs text-zinc-500 mb-3 tracking-widest">// ВНУТРИ</div>
+        <h2 class="text-4xl md:text-6xl font-bold tracking-tight">Три экрана. Больше не нужно.</h2>
+      </div>
+      <div class="grid md:grid-cols-3 gap-6 items-end">
+        <figure class="phone w-[260px] mx-auto relative" style="transform: rotate(-2deg)">
+          <div class="notch"></div>
+          <div class="phone-screen aspect-[9/19.5] bg-white">
+            <img
+              src="/screens/miniapp-list.svg"
+              alt="Экран списка товаров в Droppy Mini App"
+              class="w-full h-full object-cover"
+              loading="lazy"
+            />
+          </div>
+          <figcaption class="mt-4 text-center text-xs font-mono text-zinc-500">СПИСОК И ЭКОНОМИЯ</figcaption>
+        </figure>
+        <figure class="phone w-[260px] mx-auto relative">
+          <div class="notch"></div>
+          <div class="phone-screen aspect-[9/19.5] bg-white">
+            <img
+              src="/screens/miniapp-product.svg"
+              alt="Экран карточки товара в Droppy Mini App"
+              class="w-full h-full object-cover"
+              loading="lazy"
+            />
+          </div>
+          <figcaption class="mt-4 text-center text-xs font-mono text-zinc-500">КАРТОЧКА ТОВАРА</figcaption>
+        </figure>
+        <figure class="phone w-[260px] mx-auto relative" style="transform: rotate(2deg)">
+          <div class="notch"></div>
+          <div class="phone-screen aspect-[9/19.5] bg-white">
+            <img
+              src="/screens/miniapp-settings.svg"
+              alt="Экран настроек уведомлений в Droppy Mini App"
+              class="w-full h-full object-cover"
+              loading="lazy"
+            />
+          </div>
+          <figcaption class="mt-4 text-center text-xs font-mono text-zinc-500">НАСТРОЙКИ АЛЕРТОВ</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- ROADMAP -->
+  <section id="roadmap" class="py-28 relative">
+    <div class="max-w-5xl mx-auto px-6">
+      <div class="text-center mb-14">
+        <div class="font-mono text-xs text-zinc-500 mb-3 tracking-widest">// ROADMAP</div>
+        <h2 class="text-4xl md:text-6xl font-bold tracking-tight">Куда движемся</h2>
+      </div>
+
+      <div class="relative">
+        <div class="absolute left-1/2 -translate-x-1/2 top-0 bottom-0 w-px bg-gradient-to-b from-emerald-400 via-sky-400 to-violet-500 opacity-50 hidden md:block"></div>
+
+        <div class="space-y-8">
+          <div class="grid md:grid-cols-2 gap-6 items-center">
+            <div class="md:text-right md:pr-10">
+              <div class="inline-flex items-center gap-2 font-mono text-xs text-emerald-300">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>NOW · MVP
+              </div>
+              <h3 class="text-2xl font-semibold mt-2">Wildberries</h3>
+              <p class="text-sm text-zinc-400 mt-1">Полный цикл: трекинг, история, алерты, дашборд.</p>
+            </div>
+            <div class="glass rounded-2xl p-5 md:ml-10">
+              <ul class="text-sm text-zinc-300 space-y-1.5">
+                <li>✓ История цен с момента появления товара</li>
+                <li>✓ Алерты на падение и target price</li>
+                <li>✓ Добавление пересылкой ссылки</li>
+                <li>✓ Дашборд «Сэкономлено»</li>
+                <li>✓ Шаринг товара через deep-link</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="grid md:grid-cols-2 gap-6 items-center">
+            <div class="md:order-2 md:pl-10">
+              <div class="inline-flex items-center gap-2 font-mono text-xs text-sky-300">
+                <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>SOON · Q3 2026
+              </div>
+              <h3 class="text-2xl font-semibold mt-2">Глубже в Wildberries</h3>
+              <p class="text-sm text-zinc-400 mt-1">Возможности, которые не делает никто на массовом рынке.</p>
+            </div>
+            <div class="glass rounded-2xl p-5 md:order-1 md:mr-10 md:text-right">
+              <ul class="text-sm text-zinc-300 space-y-1.5">
+                <li>○ Цена с WB-кошельком / WB-клубом</li>
+                <li>○ Анти-фейк индикатор «реальной скидки»</li>
+                <li>○ Алерт по размеру / варианту</li>
+                <li>○ Категории и папки</li>
+                <li>○ Шаринг вишлиста через deeplink</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="grid md:grid-cols-2 gap-6 items-center">
+            <div class="md:text-right md:pr-10">
+              <div class="inline-flex items-center gap-2 font-mono text-xs text-violet-300">
+                <span class="w-1.5 h-1.5 rounded-full bg-violet-400"></span>FUTURE
+              </div>
+              <h3 class="text-2xl font-semibold mt-2">За пределы WB</h3>
+              <p class="text-sm text-zinc-400 mt-1">Все главные маркетплейсы РФ + ML на исторических данных.</p>
+            </div>
+            <div class="glass rounded-2xl p-5 md:ml-10">
+              <div class="flex flex-wrap gap-2">
+                {futureItems.map((item) => (
+                  <span class="pill rounded-full px-3 py-1 text-xs">{item}</span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq" class="py-28">
+    <div class="max-w-3xl mx-auto px-6">
+      <div class="text-center mb-12">
+        <div class="font-mono text-xs text-zinc-500 mb-3 tracking-widest">// FAQ</div>
+        <h2 class="text-4xl md:text-6xl font-bold tracking-tight">Вопросы</h2>
+      </div>
+      <div class="space-y-3">
+        {faq.map((item) => (
+          <details class="glass rounded-2xl p-5 group">
+            <summary class="font-medium cursor-pointer flex items-center justify-between list-none">
+              {item.q}
+              <span class="text-zinc-500 group-open:rotate-45 transition">+</span>
+            </summary>
+            <p class="text-zinc-400 text-sm mt-3">{item.a}</p>
+          </details>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- FINAL CTA -->
+  <section class="relative py-32 overflow-hidden">
+    <div class="absolute inset-0 aurora opacity-80"></div>
+    <div class="relative max-w-3xl mx-auto px-6 text-center">
+      <h2 class="text-5xl md:text-7xl font-black tracking-tight">
+        Хватит платить <br/>
+        за <span class="text-grad">рисованные скидки</span>.
+      </h2>
+      <p class="mt-6 text-lg text-zinc-300/80">Один тап в Telegram — и 20 товаров под наблюдением.</p>
+      <a href={BOT_LINK}
+         class="mt-10 inline-flex items-center gap-2 px-7 py-4 rounded-full bg-white text-black font-semibold hover:scale-[1.02] transition">
+        Открыть Droppy
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </a>
+    </div>
+  </section>
+
+  <footer class="border-t border-white/5 py-10">
+    <div class="max-w-6xl mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-3 text-sm text-zinc-500">
+      <div>Droppy © 2026 · Не аффилирован с Wildberries</div>
+      <div class="flex items-center gap-5">
+        <a href="#" class="hover:text-white transition">Privacy</a>
+        <a href="#" class="hover:text-white transition">Terms</a>
+        <a href={BOT_LINK} class="hover:text-white transition">Telegram</a>
+      </div>
+    </div>
+  </footer>
 </Layout>
