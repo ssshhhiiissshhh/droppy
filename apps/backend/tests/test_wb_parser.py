@@ -2,7 +2,10 @@
 
 import pytest
 
-from marketmon.wb.parser import extract_article_from_input
+from marketmon.wb.parser import (
+    extract_article_from_input,
+    should_explain_unrecognized_product_input,
+)
 
 
 @pytest.mark.parametrize(
@@ -65,3 +68,30 @@ def test_extracts_article(text: str, expected: int) -> None:
 )
 def test_rejects_garbage(text: str) -> None:
     assert extract_article_from_input(text) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "чувак я просто пишу тебе текст",
+        "мне похуй",
+        "можешь не присылать мне ничего про него",
+        "",
+        "  ",
+    ],
+)
+def test_plain_chat_text_does_not_need_product_hint(text: str) -> None:
+    assert should_explain_unrecognized_product_input(text) is False
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "https://www.wildberries.ru/about",
+        "https://ozon.ru/product/123456",
+        "123 456",
+        "№ 123456",
+    ],
+)
+def test_suspicious_product_input_gets_hint(text: str) -> None:
+    assert should_explain_unrecognized_product_input(text) is True

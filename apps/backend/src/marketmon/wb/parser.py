@@ -11,6 +11,7 @@ _WB_URL_RE = re.compile(
     re.IGNORECASE,
 )
 _PURE_ARTICLE_RE = re.compile(r"^\d{4,12}$")
+_ONLY_DIGITS_AND_SEPARATORS_RE = re.compile(r"^[\d\s#№-]+$")
 
 
 def extract_article_from_input(text: str) -> int | None:
@@ -47,3 +48,23 @@ def extract_article_from_input(text: str) -> int | None:
         return int(no_scheme_match.group(1))
 
     return None
+
+
+def should_explain_unrecognized_product_input(text: str) -> bool:
+    """Нужно ли отвечать подсказкой на текст, который не распарсился как товар.
+
+    Обычный человеческий текст лучше молча игнорировать: иначе бот выглядит как
+    навязчивый автоответчик. Подсказку даём только если пользователь явно пытался
+    прислать ссылку/артикул, но формат не подошёл.
+    """
+    if not text or not text.strip():
+        return False
+
+    normalized = text.strip().lower()
+    if "wildberries.ru" in normalized or "wb.ru" in normalized:
+        return True
+    if normalized.startswith(("http://", "https://", "www.", "m.")):
+        return True
+    if _ONLY_DIGITS_AND_SEPARATORS_RE.match(normalized) and any(ch.isdigit() for ch in normalized):
+        return True
+    return False

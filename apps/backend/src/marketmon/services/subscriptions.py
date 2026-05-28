@@ -1,6 +1,6 @@
 """Подписки пользователей на товары + лимиты."""
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from marketmon.config import settings
@@ -47,5 +47,23 @@ async def delete_subscription(session: AsyncSession, telegram_id: int, article: 
             Subscription.user_id == telegram_id,
             Subscription.product_id == article,
         )
+    )
+    return (result.rowcount or 0) > 0
+
+
+async def set_subscription_paused(
+    session: AsyncSession,
+    telegram_id: int,
+    article: int,
+    paused: bool,
+) -> bool:
+    """Поставить подписку на паузу или возобновить. Возвращает True если нашли."""
+    result = await session.execute(
+        update(Subscription)
+        .where(
+            Subscription.user_id == telegram_id,
+            Subscription.product_id == article,
+        )
+        .values(paused=paused)
     )
     return (result.rowcount or 0) > 0

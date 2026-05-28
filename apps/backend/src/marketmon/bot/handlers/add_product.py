@@ -11,17 +11,21 @@ from marketmon.db.session import get_session
 from marketmon.services import products as products_svc
 from marketmon.services import subscriptions as subs_svc
 from marketmon.wb import WBClient, extract_article_from_input
+from marketmon.wb.parser import should_explain_unrecognized_product_input
 
 router = Router(name="add_product")
 
 
 @router.message(F.text)
 async def handle_text(message: Message) -> None:
-    article = extract_article_from_input(message.text or "")
+    text = message.text or ""
+    article = extract_article_from_input(text)
     if not article:
-        await message.reply(
-            "Не похоже на товар Wildberries. Пришли ссылку на товар или его артикул (только число)."
-        )
+        if should_explain_unrecognized_product_input(text):
+            await message.reply(
+                "Не смог распознать товар Wildberries. Пришли полную ссылку на товар "
+                "или чистый артикул отдельным сообщением."
+            )
         return
 
     # Регистрируем юзера, если ещё не было /start
@@ -32,6 +36,14 @@ async def handle_text(message: Message) -> None:
     )
 
     async with get_session() as session:
+        existing_sub = await session.get(
+            Subscription,
+            {"user_id": message.from_user.id, "product_id": article},
+        )
+        if existing_sub:
+            await message.reply("Этот товар уже в отслеживании. Управлять им можно через /list.")
+            return
+
         if not await subs_svc.can_add_more(session, message.from_user.id):
             limit = await subs_svc.get_user_slot_limit(session, message.from_user.id)
             await message.reply(
