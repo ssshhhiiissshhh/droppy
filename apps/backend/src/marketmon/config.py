@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     # Если не задан — бот не показывает кнопку открытия мини-аппа.
     miniapp_url: str | None = None
 
+    # Public landing URL. Used in bot links to privacy policy and terms.
+    landing_url: str = "https://droppy.app"
+
     # WB worker
     wb_poll_interval_minutes: int = 240
     wb_batch_size: int = 100

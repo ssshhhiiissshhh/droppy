@@ -1,0 +1,92 @@
+---
+import Layout from "../layouts/Layout.astro";
+
+const BOT_LINK = "https://t.me/droppy_poppy_bot";
+const UPDATED_AT = "29 мая 2026";
+---
+
+<Layout
+  title="Terms of Service — Droppy"
+  description="Условия использования Droppy: Telegram Mini App для мониторинга цен Wildberries."
+>
+  <main class="min-h-screen bg-[#07080b] text-zinc-100">
+    <section class="mx-auto max-w-3xl px-6 py-16 md:py-24">
+      <a href="/" class="text-sm text-zinc-500 hover:text-white transition">← На главную</a>
+
+      <header class="mt-10 border-b border-white/10 pb-8">
+        <p class="font-mono text-xs uppercase tracking-[0.2em] text-zinc-500">
+          Обновлено: {UPDATED_AT}
+        </p>
+        <h1 class="mt-4 text-4xl font-bold tracking-tight md:text-6xl">
+          Условия использования
+        </h1>
+        <p class="mt-5 text-zinc-400">
+          Эти условия описывают базовые правила использования Droppy. Сервис находится
+          в стадии MVP и может меняться по мере развития продукта.
+        </p>
+      </header>
+
+      <div class="space-y-10 py-10 text-sm leading-7 text-zinc-300">
+        <section>
+          <h2 class="text-xl font-semibold text-white">Назначение сервиса</h2>
+          <p class="mt-3">
+            Droppy помогает отслеживать цены на товары Wildberries, смотреть исторические
+            изменения и получать уведомления в Telegram. Сервис не является продавцом,
+            маркетплейсом, финансовым советником или официальным продуктом Wildberries.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="text-xl font-semibold text-white">Точность данных</h2>
+          <p class="mt-3">
+            Мы стараемся показывать актуальные цены и историю, но данные могут задерживаться,
+            отличаться от витрины или становиться недоступными из-за изменений на стороне
+            Wildberries, сетевых ошибок или ограничений публичных источников.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="text-xl font-semibold text-white">Ответственность пользователя</h2>
+          <p class="mt-3">
+            Решение о покупке товара принимает пользователь. Перед покупкой проверяйте финальную
+            цену, наличие, условия доставки и возврата на стороне Wildberries.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="text-xl font-semibold text-white">Ограничения</h2>
+          <p class="mt-3">
+            Нельзя использовать Droppy для атак, спама, обхода технических ограничений,
+            массового автоматизированного сбора данных вне обычного пользовательского сценария
+            или действий, которые мешают работе сервиса.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="text-xl font-semibold text-white">Доступность и изменения</h2>
+          <p class="mt-3">
+            Сервис предоставляется как есть. Мы можем менять функциональность, лимиты,
+            интерфейс, расписание проверок цен и условия будущих платных возможностей.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="text-xl font-semibold text-white">Данные и удаление</h2>
+          <p class="mt-3">
+            Обработка данных описана в <a href="/privacy" class="text-sky-300 hover:text-sky-200">Privacy Policy</a>.
+            Удалить профиль и подписки можно командой
+            <code class="rounded bg-white/10 px-1.5 py-0.5">/delete_me</code> в Telegram-боте.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="text-xl font-semibold text-white">Контакт</h2>
+          <p class="mt-3">
+            Вопросы по условиям и работе сервиса можно отправить через
+            <a href={BOT_LINK} class="text-sky-300 hover:text-sky-200">@droppy_poppy_bot</a>.
+          </p>
+        </section>
+      </div>
+    </section>
+  </main>
+</Layout>

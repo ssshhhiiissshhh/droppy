@@ -1,0 +1,90 @@
+---
+import Layout from "../layouts/Layout.astro";
+
+const BOT_LINK = "https://t.me/droppy_poppy_bot";
+const UPDATED_AT = "29 мая 2026";
+---
+
+<Layout
+  title="Privacy Policy — Droppy"
+  description="Политика конфиденциальности Droppy: какие данные хранит Telegram Mini App для мониторинга цен Wildberries."
+>
+  <main class="min-h-screen bg-[#07080b] text-zinc-100">
+    <section class="mx-auto max-w-3xl px-6 py-16 md:py-24">
+      <a href="/" class="text-sm text-zinc-500 hover:text-white transition">← На главную</a>
+
+      <header class="mt-10 border-b border-white/10 pb-8">
+        <p class="font-mono text-xs uppercase tracking-[0.2em] text-zinc-500">
+          Обновлено: {UPDATED_AT}
+        </p>
+        <h1 class="mt-4 text-4xl font-bold tracking-tight md:text-6xl">
+          Политика конфиденциальности
+        </h1>
+        <p class="mt-5 text-zinc-400">
+          Droppy — Telegram Mini App и бот для отслеживания цен на Wildberries.
+          Ниже описано, какие данные нужны сервису и как запросить их удаление.
+        </p>
+      </header>
+
+      <div class="space-y-10 py-10 text-sm leading-7 text-zinc-300">
+        <section>
+          <h2 class="text-xl font-semibold text-white">Какие данные мы храним</h2>
+          <p class="mt-3">
+            Telegram ID, username если он доступен, язык интерфейса, настройки уведомлений,
+            реферальные параметры, список отслеживаемых товаров, целевые цены и историю
+            отправленных уведомлений.
+          </p>
+          <p class="mt-3">
+            Для товаров хранятся артикул Wildberries, название, бренд, изображение,
+            текущая цена, наличие и исторические точки цены. Эта история относится к товару,
+            а не к конкретному Telegram-пользователю.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="text-xl font-semibold text-white">Что мы не запрашиваем</h2>
+          <p class="mt-3">
+            Droppy не просит пароль или авторизацию Wildberries, не видит заказы, корзину,
+            адреса доставки, платежные данные и личный кабинет WB.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="text-xl font-semibold text-white">Зачем используются данные</h2>
+          <p class="mt-3">
+            Данные нужны, чтобы добавить товар в отслеживание, показать список и график цены,
+            применить правила уведомлений, отправить Telegram-алерт, обработать реферальные
+            бонусы и диагностировать технические ошибки.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="text-xl font-semibold text-white">Передача третьим сторонам</h2>
+          <p class="mt-3">
+            Сервис работает через Telegram, обращается к публичным данным Wildberries и
+            использует инфраструктуру хостинга для API, Mini App и лендинга. Если включён
+            мониторинг ошибок, технические события могут попадать в сервис наблюдаемости.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="text-xl font-semibold text-white">Удаление данных</h2>
+          <p class="mt-3">
+            Чтобы удалить профиль Droppy, подписки, настройки и персональные логи уведомлений,
+            отправьте боту команду <code class="rounded bg-white/10 px-1.5 py-0.5">/delete_me</code>
+            и подтвердите действие. Общая история цен товаров может остаться в системе без
+            привязки к вашему Telegram ID.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="text-xl font-semibold text-white">Контакт</h2>
+          <p class="mt-3">
+            По вопросам данных и работы сервиса пишите через Telegram-бота:
+            <a href={BOT_LINK} class="text-sky-300 hover:text-sky-200">@droppy_poppy_bot</a>.
+          </p>
+        </section>
+      </div>
+    </section>
+  </main>
+</Layout>
