@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from marketmon.api.deps import CurrentUserId, DBSession
 from marketmon.db.models import User
+from marketmon.services.analytics import EVENT_ACCOUNT_DELETE, EVENT_MINIAPP_OPEN, track_event
 from marketmon.services.users import delete_user_account
 
 router = APIRouter(prefix="/me", tags=["me"])
@@ -46,6 +47,13 @@ async def get_me(
     session: AsyncSession = DBSession,
 ) -> MeResponse:
     user = await _get_or_create(session, user_id)
+    await track_event(
+        session,
+        event_name=EVENT_MINIAPP_OPEN,
+        source="miniapp",
+        user_id=user_id,
+        metadata={"route": "me"},
+    )
     return MeResponse(
         telegram_id=user.telegram_id,
         username=user.username,
@@ -92,3 +100,4 @@ async def delete_me(
     session: AsyncSession = DBSession,
 ) -> None:
     await delete_user_account(session, user_id)
+    await track_event(session, event_name=EVENT_ACCOUNT_DELETE, source="miniapp")

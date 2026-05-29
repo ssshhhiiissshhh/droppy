@@ -8,6 +8,7 @@ from sqlalchemy.dialects.postgresql import insert
 from marketmon.bot.keyboards import main_menu_keyboard
 from marketmon.db.models import User
 from marketmon.db.session import get_session
+from marketmon.services.analytics import EVENT_BOT_START, track_event
 from marketmon.services.referrals import parse_start_param
 
 router = Router(name="start")
@@ -35,6 +36,19 @@ async def cmd_start_with_param(message: Message, command: CommandObject) -> None
         username=message.from_user.username,
         referred_by=referrer_id,
     )
+    async with get_session() as session:
+        await track_event(
+            session,
+            event_name=EVENT_BOT_START,
+            source="bot",
+            user_id=message.from_user.id,
+            product_id=parsed["article"],
+            metadata={
+                "kind": "deep_link",
+                "has_referrer": referrer_id is not None,
+                "has_shared_product": parsed["article"] is not None,
+            },
+        )
 
     extra = ""
     if referrer_id:
@@ -50,6 +64,14 @@ async def cmd_start_plain(message: Message) -> None:
         username=message.from_user.username,
         referred_by=None,
     )
+    async with get_session() as session:
+        await track_event(
+            session,
+            event_name=EVENT_BOT_START,
+            source="bot",
+            user_id=message.from_user.id,
+            metadata={"kind": "plain"},
+        )
     await message.answer(WELCOME_TEXT, reply_markup=main_menu_keyboard())
 
 

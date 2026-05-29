@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from sqlalchemy import delete, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from marketmon.db.models import AlertLog, Subscription, User
+from marketmon.db.models import AlertLog, AnalyticsEvent, Subscription, User
 
 
 @dataclass(frozen=True)
@@ -23,6 +23,7 @@ def _rowcount(value: int | None) -> int:
 async def delete_user_account(session: AsyncSession, telegram_id: int) -> AccountDeletionResult:
     """Delete personal user data while keeping shared product price history intact."""
     alerts = await session.execute(delete(AlertLog).where(AlertLog.user_id == telegram_id))
+    await session.execute(delete(AnalyticsEvent).where(AnalyticsEvent.user_id == telegram_id))
     subscriptions = await session.execute(
         delete(Subscription).where(Subscription.user_id == telegram_id)
     )
