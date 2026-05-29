@@ -1,12 +1,12 @@
 # Деплой Droppy на VPS — шпаргалка
 
-Что получается на выходе: бэкенд (бот + API + воркер) + Postgres + Caddy (HTTPS) на одном VPS; miniapp и landing — на Vercel.
+Что получается на выходе: бэкенд (бот + API + воркер) + Postgres + Mini App + Caddy (HTTPS) на одном VPS; landing — на Vercel.
 
 ## 0. Подготовка
 
-- VPS: 1 vCPU / 1 GB RAM / 20 GB SSD, Ubuntu 22.04, **не-РФ IP** (либо РФ + рабочий `BOT_PROXY`).
-- Домен: например `api.droppy.ru`. Прописать A-record на IP VPS.
-- На Vercel должны быть задеплоены `apps/miniapp` и `apps/landing` (можно сделать параллельно с этим).
+- VPS: 1 vCPU / 2 GB RAM / 30 GB SSD, Ubuntu 24.04, **не-РФ IP** (либо РФ + рабочий `BOT_PROXY`).
+- Домен: например `app.droppy.ru`. Прописать A-record на IP VPS.
+- На Vercel должен быть задеплоен только `apps/landing`.
 
 ## 1. На VPS — окружение
 
@@ -54,23 +54,21 @@ docker compose logs caddy | grep -i "certificate obtained"
 
 Миграции прогоняются автоматически в command бэкенда.
 
-## 4. Vercel — miniapp и landing
+## 4. Mini App
 
-В Vercel Project Settings → Environment Variables для **miniapp**:
+Mini App собирается Docker Compose и отдаётся Caddy на корне `API_DOMAIN`.
+API доступен на том же домене по `/api/v1`, поэтому для фронта достаточно:
 
 ```
-VITE_API_BASE_URL=https://api.droppy.ru/api/v1
-VITE_BOT_USERNAME=droppy_poppy_bot
+VITE_API_BASE_URL=/api/v1
+MINIAPP_URL=https://app.droppy.ru
+CORS_ORIGINS=https://app.droppy.ru
 ```
-
-(подставить свой `API_DOMAIN`).
-
-Передеплоить через "Redeploy" — env var применяется на сборке.
 
 ## 5. Бот в @BotFather
 
 ```
-/setmenubutton → URL = https://<miniapp на vercel>
+/setmenubutton → URL = https://<API_DOMAIN>
 /setdescription
 /setabouttext
 /setcommands  →  list - Мои подписки

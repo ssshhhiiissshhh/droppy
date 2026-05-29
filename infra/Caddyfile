@@ -1,13 +1,23 @@
 # Caddy сам получает Let's Encrypt сертификат, сам редиректит http→https.
 # Доменное имя берётся из переменной API_DOMAIN (см. docker-compose.yml).
+# На этом же домене отдаём Mini App, а /api/* прокидываем в backend.
 
 {$API_DOMAIN} {
     encode gzip zstd
 
-    # Передаём реальный IP клиента в FastAPI
-    reverse_proxy backend:8000 {
-        header_up X-Real-IP {remote_host}
-        header_up X-Forwarded-For {remote_host}
+    handle /api/* {
+        reverse_proxy backend:8000 {
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+        }
+    }
+
+    handle /health {
+        reverse_proxy backend:8000
+    }
+
+    handle {
+        reverse_proxy miniapp:80
     }
 
     # Базовые security-заголовки
