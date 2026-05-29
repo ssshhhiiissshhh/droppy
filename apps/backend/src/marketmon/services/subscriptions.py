@@ -5,13 +5,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from marketmon.config import settings
 from marketmon.db.models import Product, Subscription, User
+from marketmon.services.referrals import SLOT_BONUS_PER_REFERRAL
 
 
 async def get_user_slot_limit(session: AsyncSession, telegram_id: int) -> int:
-    """Базовый лимит + бонус за рефералов."""
+    """Базовый лимит + ручной бонус + бонус за рефералов."""
     result = await session.execute(select(User.slot_bonus).where(User.telegram_id == telegram_id))
     bonus = result.scalar_one_or_none() or 0
-    return settings.free_tier_slots + bonus
+    referrals_count = await session.scalar(
+        select(func.count()).select_from(User).where(User.referred_by == telegram_id)
+    )
+    return (
+        settings.free_tier_slots + int(bonus) + int(referrals_count or 0) * SLOT_BONUS_PER_REFERRAL
+    )
 
 
 async def get_user_subscription_count(session: AsyncSession, telegram_id: int) -> int:
