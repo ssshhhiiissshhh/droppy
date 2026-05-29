@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     api_port: int = 8000
     cors_origins: str = "http://localhost:5173"
 
-    # Mini app — HTTPS URL развёрнутого фронта (Vercel/ngrok/etc).
+    # Mini app — HTTPS URL фронта. В проде отдаётся Caddy на VPS, локально может быть ngrok.
     # Если не задан — бот не показывает кнопку открытия мини-аппа.
     miniapp_url: str | None = None
 

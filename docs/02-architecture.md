@@ -14,7 +14,7 @@ flowchart LR
     API[FastAPI]
     Sched[APScheduler<br/>worker]
     DB[(PostgreSQL)]
-    MiniApp[React Mini App<br/>Vercel]
+    MiniApp[React Mini App<br/>VPS + Caddy]
     Landing[Astro Landing<br/>Vercel]
     WB[(WB endpoints)]
     Sentry((Sentry))
@@ -39,6 +39,7 @@ flowchart LR
         API
         Sched
         DB
+        MiniApp
     end
 ```
 
@@ -317,10 +318,11 @@ MarketMonitoring/
 │   │   │   └── app.py            # entrypoint: bot+api+worker
 │   │   ├── tests/
 │   │   └── Dockerfile
-│   ├── miniapp/                  # React mini app
+│   ├── miniapp/                  # React mini app, prod build отдаётся с VPS
 │   │   ├── package.json
 │   │   ├── vite.config.ts
-│   │   ├── vercel.json
+│   │   ├── Dockerfile
+│   │   ├── nginx.conf
 │   │   ├── tailwind.config.ts
 │   │   └── src/
 │   │       ├── api/              # client для FastAPI
@@ -342,13 +344,13 @@ MarketMonitoring/
 │   ├── 01-feature-plan.md
 │   └── 02-architecture.md        # этот файл
 ├── infra/
-│   ├── docker-compose.yml        # prod: postgres + backend
+│   ├── docker-compose.yml        # prod: postgres + backend + miniapp + caddy
 │   ├── docker-compose.dev.yml    # dev: только postgres
 │   └── .env.example
 ├── .github/workflows/
 │   ├── backend.yml               # lint + test + build image + deploy
-│   ├── miniapp.yml               # build + deploy на Vercel
-│   └── landing.yml               # build + deploy на Vercel
+│   ├── miniapp.yml               # typecheck + build
+│   └── landing.yml               # build лэндинга
 ├── .gitignore
 ├── README.md
 └── Makefile                      # удобные команды: make dev, make test, make deploy
@@ -356,7 +358,8 @@ MarketMonitoring/
 
 **Почему так:**
 - `apps/backend` — один пакет `marketmon`, внутри логическая разбивка (bot/api/worker/wb/db). Один процесс собирает их в `app.py`.
-- `apps/miniapp` и `apps/landing` независимы, у каждого свой `vercel.json` для отдельного проекта на Vercel.
+- `apps/miniapp` собирается в статический nginx-контейнер и отдаётся Caddy с того же домена, что и API.
+- `apps/landing` независим и деплоится на Vercel.
 - `infra/` — всё про деплой: compose-файлы, env шаблоны.
 - Когда понадобятся shared TS-типы между miniapp и landing — можно добавить `packages/shared-types/`.
 
@@ -364,22 +367,22 @@ MarketMonitoring/
 
 ## 5. Деплой
 
-**Бэкенд (VPS):**
+**Backend + Mini App (VPS):**
 ```
 GitHub push to main
-  → GH Actions: lint + tests + docker build
-  → docker push to GHCR
-  → ssh deploy@vps "cd /opt/marketmon && docker compose pull && docker compose up -d"
+  → на VPS: git pull --ff-only
+  → docker compose up -d --build
+  → Caddy отдаёт Mini App на корне домена и прокидывает /api/* в backend
 ```
 
-**Mini App + Лэндинг (Vercel):**
-- Каждый — отдельный проект на Vercel, связан с папкой `apps/miniapp/` или `apps/landing/`
+**Лэндинг (Vercel):**
+- Отдельный проект на Vercel, связан с папкой `apps/landing/`
 - Auto-deploy на push в main
 - Preview-деплой на каждый PR
 
 **Telegram настройки (вручную, один раз):**
 - `@BotFather` → создать бота, получить токен
-- `/setmenubutton` → URL → ссылка на mini app (`https://miniapp.marketmon.app`)
+- `/setmenubutton` → URL → ссылка на VPS-домен mini app (`https://app.droppy.ru`)
 - `/setdomain` → домен mini app для авторизации
 - `/setdescription`, `/setabouttext` — текст бота
 

@@ -63,7 +63,7 @@ npm run dev
 
 ## Деплой
 
-- **Бэкенд:** docker-compose на VPS, GitHub Actions автодеплоит при push в `main`
-- **Mini App + Landing:** автодеплой на Vercel при push в `main`
+- **Backend + Mini App:** docker-compose на VPS (`postgres`, `backend`, `miniapp`, `caddy`)
+- **Landing:** Astro на Vercel
 
-Подробнее в `docs/02-architecture.md`.
+Подробнее в `docs/DEPLOY.md` и `docs/02-architecture.md`.
