@@ -99,13 +99,45 @@ docker compose up -d --build
 ## Бэкап Postgres (минимум)
 
 ```bash
-# /etc/cron.daily/droppy-backup
-mkdir -p /backups
-docker exec droppy-postgres pg_dump -U droppy droppy | gzip > /backups/droppy-$(date +%F).sql.gz
-find /backups -name 'droppy-*.sql.gz' -mtime +7 -delete
+install -m 0755 /opt/droppy/infra/scripts/backup-postgres.sh /usr/local/bin/droppy-backup
+cat >/etc/cron.daily/droppy-backup <<'EOF'
+#!/bin/sh
+exec /usr/local/bin/droppy-backup
+EOF
+chmod +x /etc/cron.daily/droppy-backup
 ```
 
-Не забыть `chmod +x /etc/cron.daily/droppy-backup`. Опционально — синкать в S3.
+Скрипт пишет gzip-бэкап в `/backups/droppy`, проверяет архив через `gzip -t`
+и удаляет файлы старше `DROPPY_BACKUP_RETENTION_DAYS` (по умолчанию 14 дней).
+Опционально можно синкать во внешнее хранилище через `rclone`, если задать
+`DROPPY_BACKUP_RCLONE_DEST`.
+
+## Production hardening
+
+Минимум на VPS:
+
+```bash
+apt install -y unattended-upgrades
+systemctl enable --now unattended-upgrades
+
+cat >/etc/docker/daemon.json <<'EOF'
+{
+  "log-driver": "json-file",
+  "log-opts": {
+    "max-size": "10m",
+    "max-file": "5"
+  }
+}
+EOF
+systemctl restart docker
+cd /opt/droppy/infra && docker compose up -d
+
+install -m 0755 /opt/droppy/infra/scripts/healthcheck.sh /usr/local/bin/droppy-health
+/usr/local/bin/droppy-health
+```
+
+UFW должен оставлять открытыми только `22/tcp`, `80/tcp`, `443/tcp`.
+Для внешнего мониторинга подключить UptimeRobot/Better Stack к `/health`.
 
 ## Восстановление БД из бэкапа
 

@@ -1,8 +1,15 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   postgres:
     image: postgres:16-alpine
     container_name: droppy-postgres
     restart: unless-stopped
+    logging: *default-logging
     environment:
       POSTGRES_USER: droppy
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -21,6 +28,7 @@ services:
       dockerfile: Dockerfile
     container_name: droppy-backend
     restart: unless-stopped
+    logging: *default-logging
     environment:
       BOT_TOKEN: ${BOT_TOKEN}
       # Прокси для api.telegram.org — нужен только если VPS в РФ
@@ -56,6 +64,7 @@ services:
         VITE_LANDING_URL: ${LANDING_URL:-https://droppy-chi.vercel.app}
     container_name: droppy-miniapp
     restart: unless-stopped
+    logging: *default-logging
     expose:
       - "80"
 
@@ -63,6 +72,7 @@ services:
     image: caddy:2-alpine
     container_name: droppy-caddy
     restart: unless-stopped
+    logging: *default-logging
     ports:
       - "80:80"
       - "443:443"
