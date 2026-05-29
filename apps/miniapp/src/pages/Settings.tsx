@@ -13,7 +13,7 @@ const DEFAULT_RULES = [
 
 const SUPPORT_EMAIL = "droppy.app@yandex.com";
 const LANDING_URL = (
-  import.meta.env.VITE_LANDING_URL ?? "https://droppy-maksim-s-projects3.vercel.app"
+  import.meta.env.VITE_LANDING_URL ?? "https://droppy-chi.vercel.app"
 ).replace(/\/+$/, "");
 const PRIVACY_URL = `${LANDING_URL}/privacy`;
 const TERMS_URL = `${LANDING_URL}/terms`;

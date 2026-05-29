@@ -41,7 +41,7 @@ class Settings(BaseSettings):
     miniapp_url: str | None = None
 
     # Public landing URL. Used in bot links to privacy policy and terms.
-    landing_url: str = "https://droppy.app"
+    landing_url: str = "https://droppy-chi.vercel.app"
 
     # WB worker
     wb_poll_interval_minutes: int = 240
