@@ -12,6 +12,7 @@ from marketmon.services.users import delete_user_account
 log = structlog.get_logger("bot.account")
 router = Router(name="account")
 
+SUPPORT_EMAIL = "droppy.app@yandex.com"
 DELETE_ACCOUNT_CONFIRM = "account_delete:confirm"
 DELETE_ACCOUNT_CANCEL = "account_delete:cancel"
 
@@ -53,8 +54,17 @@ async def cmd_privacy(message: Message) -> None:
         "настройки уведомлений, реферальные данные и технические логи уведомлений.\n\n"
         "Мы не запрашиваем доступ к аккаунту Wildberries, не видим заказы и платежи. "
         "Полные тексты политики и условий доступны по кнопкам ниже.\n\n"
+        f"По вопросам поддержки: <code>{SUPPORT_EMAIL}</code>.\n"
         "Удалить профиль, подписки и персональные логи можно командой /delete_me.",
         reply_markup=_privacy_keyboard(),
+    )
+
+
+@router.message(Command("support"))
+async def cmd_support(message: Message) -> None:
+    await message.answer(
+        "Обычные сообщения бот сейчас не обрабатывает.\n\n"
+        f"По вопросам поддержки, условий и данных пиши на <code>{SUPPORT_EMAIL}</code>."
     )
 
 

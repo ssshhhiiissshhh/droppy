@@ -78,6 +78,7 @@ async def main() -> None:
             BotCommand(command="list", description="Мои подписки"),
             BotCommand(command="delete", description="Удалить товар"),
             BotCommand(command="privacy", description="Данные и правила"),
+            BotCommand(command="support", description="Поддержка"),
             BotCommand(command="delete_me", description="Удалить мои данные"),
             BotCommand(command="help", description="Что я умею"),
             BotCommand(command="start", description="Начать заново"),

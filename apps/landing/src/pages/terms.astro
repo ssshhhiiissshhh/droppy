@@ -1,7 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
 
-const BOT_LINK = "https://t.me/droppy_poppy_bot";
+const SUPPORT_EMAIL = "droppy.app@yandex.com";
 const UPDATED_AT = "29 мая 2026";
 ---
 
@@ -82,8 +82,8 @@ const UPDATED_AT = "29 мая 2026";
         <section>
           <h2 class="text-xl font-semibold text-white">Контакт</h2>
           <p class="mt-3">
-            Вопросы по условиям и работе сервиса можно отправить через
-            <a href={BOT_LINK} class="text-sky-300 hover:text-sky-200">@droppy_poppy_bot</a>.
+            Вопросы по условиям и работе сервиса можно отправить на
+            <a href={`mailto:${SUPPORT_EMAIL}`} class="text-sky-300 hover:text-sky-200">{SUPPORT_EMAIL}</a>.
           </p>
         </section>
       </div>
