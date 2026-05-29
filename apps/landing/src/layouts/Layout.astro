@@ -2,11 +2,25 @@
 interface Props {
   title?: string;
   description?: string;
+  canonicalPath?: string;
+  image?: string;
+  noindex?: boolean;
+  structuredData?: Record<string, unknown> | Record<string, unknown>[];
 }
+const SITE_URL = "https://droppy-chi.vercel.app";
 const {
-  title = "Droppy — мониторинг цен на Wildberries в Telegram",
-  description = "Telegram Mini App, который следит за ценами на Wildberries. Полная история, target price, уведомления о реальных скидках. Без установки.",
+  title = "Droppy — мониторинг цен Wildberries в Telegram",
+  description = "Droppy следит за ценами на Wildberries, показывает историю цены и присылает Telegram-уведомления о реальных скидках. Без установки.",
+  canonicalPath = Astro.url.pathname,
+  image = "/og-image.png",
+  noindex = false,
+  structuredData,
 } = Astro.props;
+const canonicalUrl = new URL(canonicalPath, SITE_URL).toString();
+const imageUrl = new URL(image, SITE_URL).toString();
+const jsonLd = structuredData
+  ? JSON.stringify(structuredData, null, 2).replace(/</g, "\\u003c")
+  : null;
 ---
 <!doctype html>
 <html lang="ru" class="dark">
@@ -15,18 +29,26 @@ const {
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#07080b" />
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex,follow" />}
+    <link rel="canonical" href={canonicalUrl} />
 
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content="https://droppy-chi.vercel.app" />
+    <meta property="og:url" content={canonicalUrl} />
     <meta property="og:site_name" content="Droppy" />
+    <meta property="og:locale" content="ru_RU" />
+    <meta property="og:image" content={imageUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Droppy — мониторинг цен Wildberries в Telegram" />
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={imageUrl} />
 
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -39,6 +61,7 @@ const {
     />
 
     <title>{title}</title>
+    {jsonLd && <script is:inline type="application/ld+json" set:html={jsonLd} />}
   </head>
   <body class="bg-[#07080b] text-zinc-100 antialiased font-sans selection:bg-violet-500/30">
     <slot />

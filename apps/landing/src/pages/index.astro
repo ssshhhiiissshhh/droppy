@@ -2,6 +2,7 @@
 import Layout from "../layouts/Layout.astro";
 
 const BOT_LINK = "https://t.me/droppy_poppy_bot";
+const SITE_URL = "https://droppy-chi.vercel.app";
 
 const features = [
   {
@@ -88,9 +89,43 @@ const faq = [
     a: "Стартовый лимит — 20 товаров. За каждого приглашённого друга +5 слотов.",
   },
 ];
+
+const structuredData = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Droppy",
+    applicationCategory: "ShoppingApplication",
+    operatingSystem: "Telegram",
+    url: SITE_URL,
+    description:
+      "Telegram Mini App для мониторинга цен Wildberries, истории цены и уведомлений о реальных скидках.",
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "RUB",
+    },
+    sameAs: [BOT_LINK],
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faq.map((item) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.a,
+      },
+    })),
+  },
+];
 ---
 
-<Layout>
+<Layout
+  canonicalPath="/"
+  structuredData={structuredData}
+>
   <style is:global>
     body { background: #07080b; }
     .aurora::before {
