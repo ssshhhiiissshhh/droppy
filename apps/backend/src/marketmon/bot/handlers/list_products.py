@@ -5,6 +5,7 @@ from aiogram import F, Router
 from aiogram.filters import Command, CommandObject
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
+from marketmon.bot.keyboards import DELETE_CALLBACK_PREFIX, SHOW_LIST_CALLBACK
 from marketmon.bot.rendering import (
     SubscriptionView,
     render_subscription_list,
@@ -16,13 +17,7 @@ from marketmon.services import subscriptions as subs_svc
 log = structlog.get_logger("bot.list")
 router = Router(name="list_products")
 
-DELETE_PREFIX = "del:"
-MANAGE_HELP = (
-    "Укажи артикул товара:\n"
-    "• <code>/delete 123456</code> — удалить\n"
-    "• <code>/pause 123456</code> — поставить на паузу\n"
-    "• <code>/resume 123456</code> — снова включить уведомления"
-)
+DELETE_HELP = "Укажи артикул товара: <code>/delete 123456</code>"
 
 
 def _build_keyboard(views: list[SubscriptionView]) -> InlineKeyboardMarkup | None:
@@ -35,7 +30,7 @@ def _build_keyboard(views: list[SubscriptionView]) -> InlineKeyboardMarkup | Non
             [
                 InlineKeyboardButton(
                     text=f"❌ {i}. {short_name_for_button(v.name)}",
-                    callback_data=f"{DELETE_PREFIX}{v.article}",
+                    callback_data=f"{DELETE_CALLBACK_PREFIX}{v.article}",
                 )
             ]
         )
@@ -77,7 +72,7 @@ def _article_from_command(command: CommandObject) -> int | None:
 async def cmd_delete(message: Message, command: CommandObject) -> None:
     article = _article_from_command(command)
     if article is None:
-        await message.answer(MANAGE_HELP)
+        await message.answer(DELETE_HELP)
         return
 
     async with get_session() as session:
@@ -89,50 +84,30 @@ async def cmd_delete(message: Message, command: CommandObject) -> None:
         await message.answer("Не нашёл такой товар в твоих подписках. Проверь /list.")
 
 
-@router.message(Command("pause"))
-async def cmd_pause(message: Message, command: CommandObject) -> None:
-    article = _article_from_command(command)
-    if article is None:
-        await message.answer(MANAGE_HELP)
+@router.callback_query(F.data == SHOW_LIST_CALLBACK)
+async def cb_show_list(query: CallbackQuery) -> None:
+    if not query.message:
+        await query.answer()
         return
 
-    async with get_session() as session:
-        updated = await subs_svc.set_subscription_paused(
-            session, message.from_user.id, article, True
-        )
-
-    if updated:
-        await message.answer("⏸ Поставил товар на паузу. Уведомления по нему не придут.")
-    else:
-        await message.answer("Не нашёл такой товар в твоих подписках. Проверь /list.")
-
-
-@router.message(Command("resume"))
-async def cmd_resume(message: Message, command: CommandObject) -> None:
-    article = _article_from_command(command)
-    if article is None:
-        await message.answer(MANAGE_HELP)
-        return
-
-    async with get_session() as session:
-        updated = await subs_svc.set_subscription_paused(
-            session, message.from_user.id, article, False
-        )
-
-    if updated:
-        await message.answer("▶️ Снова слежу за товаром.")
-    else:
-        await message.answer("Не нашёл такой товар в твоих подписках. Проверь /list.")
+    views = await _load_views(query.from_user.id)
+    text = render_subscription_list(views)
+    await query.answer()
+    try:
+        await query.message.edit_text(text, reply_markup=_build_keyboard(views))
+    except Exception as exc:
+        log.warning("list_edit_failed", error=str(exc))
+        await query.message.answer(text, reply_markup=_build_keyboard(views))
 
 
-@router.callback_query(F.data.startswith(DELETE_PREFIX))
+@router.callback_query(F.data.startswith(DELETE_CALLBACK_PREFIX))
 async def cb_delete(query: CallbackQuery) -> None:
     if not query.data or not query.message:
         await query.answer()
         return
 
     try:
-        article = int(query.data[len(DELETE_PREFIX) :])
+        article = int(query.data[len(DELETE_CALLBACK_PREFIX) :])
     except ValueError:
         await query.answer("Некорректный товар", show_alert=True)
         return

@@ -6,6 +6,7 @@ from aiogram import F, Router
 from aiogram.types import Message
 
 from marketmon.bot.handlers.start import _ensure_user
+from marketmon.bot.keyboards import product_added_keyboard
 from marketmon.db.models import Subscription, User
 from marketmon.db.session import get_session
 from marketmon.services import products as products_svc
@@ -86,5 +87,7 @@ async def handle_text(message: Message) -> None:
     await message.reply(
         f"✅ Добавил <b>{card.name}</b>\n"
         f"Сейчас: <b>{price_str}</b>\n"
-        f"Слежу — пришлю уведомление, когда цена упадёт."
+        f"Слежу — пришлю уведомление, когда цена упадёт.\n\n"
+        f"Дальше можно открыть карточку в Droppy, посмотреть весь список или сразу удалить товар.",
+        reply_markup=product_added_keyboard(article),
     )

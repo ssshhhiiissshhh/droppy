@@ -5,7 +5,7 @@ from aiogram.filters import CommandObject, CommandStart
 from aiogram.types import Message
 from sqlalchemy.dialects.postgresql import insert
 
-from marketmon.bot.keyboards import miniapp_button
+from marketmon.bot.keyboards import main_menu_keyboard
 from marketmon.db.models import User
 from marketmon.db.session import get_session
 from marketmon.services.referrals import parse_start_param
@@ -18,7 +18,6 @@ WELCOME_TEXT = (
     "Пришли WB-ссылку на товар или чистый артикул — буду уведомлять, когда цена упадёт.\n\n"
     "Команды:\n"
     "• /list — твои подписки\n"
-    "• /pause 123456 — не писать по конкретному товару\n"
     "• /delete 123456 — удалить товар\n"
     "• /help — что я умею"
 )
@@ -39,7 +38,7 @@ async def cmd_start_with_param(message: Message, command: CommandObject) -> None
     if referrer_id:
         extra = "\n\n✨ Тебя пригласил друг — спасибо ему за это!"
 
-    await message.answer(WELCOME_TEXT + extra, reply_markup=miniapp_button())
+    await message.answer(WELCOME_TEXT + extra, reply_markup=main_menu_keyboard())
 
 
 @router.message(CommandStart())
@@ -49,7 +48,7 @@ async def cmd_start_plain(message: Message) -> None:
         username=message.from_user.username,
         referred_by=None,
     )
-    await message.answer(WELCOME_TEXT, reply_markup=miniapp_button())
+    await message.answer(WELCOME_TEXT, reply_markup=main_menu_keyboard())
 
 
 async def _ensure_user(telegram_id: int, username: str | None, referred_by: int | None) -> None:
