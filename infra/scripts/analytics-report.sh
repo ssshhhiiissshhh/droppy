@@ -75,10 +75,12 @@ SQL
     run_psql <<SQL
 \\pset pager off
 \\echo Droppy analytics: summary, last $DAYS days
+\\o /dev/null
 create temp table period_events as
   select *
   from analytics_events
   where created_at >= now() - interval '$DAYS days';
+\\o
 
 with
 started as (
