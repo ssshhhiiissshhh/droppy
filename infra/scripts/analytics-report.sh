@@ -75,11 +75,12 @@ SQL
     run_psql <<SQL
 \\pset pager off
 \\echo Droppy analytics: summary, last $DAYS days
-with period_events as (
+create temp table period_events on commit drop as
   select *
   from analytics_events
-  where created_at >= now() - interval '$DAYS days'
-),
+  where created_at >= now() - interval '$DAYS days';
+
+with
 started as (
   select distinct user_id from period_events where event_name = 'bot_start' and user_id is not null
 ),
