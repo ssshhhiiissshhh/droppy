@@ -50,8 +50,8 @@ chmod +x /usr/local/bin/droppy-analytics /usr/local/bin/droppy-analytics-weekly 
 Используй этот промпт для weekly-автоматизации Codex:
 
 ```text
-Подключись к VPS Droppy по текущему SSH-доступу из проекта.
-Запусти /usr/local/bin/droppy-analytics-weekly.
+Подключись к VPS Droppy через SSH alias `droppy`.
+Запусти `ssh droppy /usr/local/bin/droppy-analytics-weekly`.
 Сформируй короткий отчет на русском:
 - активные и новые пользователи;
 - воронка bot_start -> miniapp_open -> product_add -> target_set;
