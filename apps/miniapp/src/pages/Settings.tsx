@@ -12,12 +12,16 @@ const DEFAULT_RULES = [
 ] as const;
 
 const SUPPORT_EMAIL = "droppy.app@yandex.com";
-const PRIVACY_URL = "https://droppy.app/privacy";
-const TERMS_URL = "https://droppy.app/terms";
+const LANDING_URL = (
+  import.meta.env.VITE_LANDING_URL ?? "https://droppy-maksim-s-projects3.vercel.app"
+).replace(/\/+$/, "");
+const PRIVACY_URL = `${LANDING_URL}/privacy`;
+const TERMS_URL = `${LANDING_URL}/terms`;
 
 export function Settings() {
   const [deleteArmed, setDeleteArmed] = useState(false);
   const [accountDeleted, setAccountDeleted] = useState(false);
+  const [supportCopied, setSupportCopied] = useState(false);
   const meQuery = useQuery({
     queryKey: ["me"],
     queryFn: () => api.getMe(),
@@ -115,10 +119,16 @@ export function Settings() {
       <div className="rounded-xl border border-tg-secondary-bg overflow-hidden bg-tg-bg">
         <LinkRow title="Privacy Policy" desc="Какие данные хранит Droppy" href={PRIVACY_URL} />
         <LinkRow title="Terms of Service" desc="Условия использования" href={TERMS_URL} />
-        <LinkRow
+        <CopyRow
           title={SUPPORT_EMAIL}
-          desc="Почта поддержки"
-          href={`mailto:${SUPPORT_EMAIL}`}
+          desc={supportCopied ? "Адрес скопирован" : "Почта поддержки"}
+          onCopy={async () => {
+            hapticImpact();
+            await copyText(SUPPORT_EMAIL);
+            setSupportCopied(true);
+            hapticNotify("success");
+            window.setTimeout(() => setSupportCopied(false), 1800);
+          }}
         />
       </div>
 
@@ -231,4 +241,45 @@ function LinkRow({ title, desc, href }: { title: string; desc: string; href: str
       <span className="text-tg-hint">›</span>
     </a>
   );
+}
+
+function CopyRow({
+  title,
+  desc,
+  onCopy,
+}: {
+  title: string;
+  desc: string;
+  onCopy: () => void | Promise<void>;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onCopy}
+      className="flex w-full items-center justify-between border-t border-tg-secondary-bg p-3 text-left"
+    >
+      <div>
+        <div className="text-[13px]">{title}</div>
+        <div className="text-[11px] text-tg-hint mt-0.5">{desc}</div>
+      </div>
+      <span className="text-tg-hint">⧉</span>
+    </button>
+  );
+}
+
+async function copyText(text: string): Promise<void> {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.left = "-9999px";
+  document.body.appendChild(textarea);
+  textarea.select();
+  document.execCommand("copy");
+  document.body.removeChild(textarea);
 }
