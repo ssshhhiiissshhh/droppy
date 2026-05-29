@@ -5,9 +5,9 @@ import { api } from "@/api/client";
 import { hapticImpact, hapticNotify } from "@/lib/telegram";
 
 const DEFAULT_RULES = [
-  { value: "any_drop", title: "При любом падении", desc: "Даже если −10 ₽" },
-  { value: "drop_5pct", title: "Падение на 5% или больше", desc: "Меньше шума" },
-  { value: "drop_10pct", title: "Падение на 10% или больше", desc: "Только серьёзные скидки" },
+  { value: "any_drop", title: "Ниже цены добавления", desc: "Даже если −10 ₽" },
+  { value: "drop_5pct", title: "Ниже на 5% или больше", desc: "От цены добавления" },
+  { value: "drop_10pct", title: "Ниже на 10% или больше", desc: "Только серьёзные скидки" },
   { value: "below_target", title: "Достижение целевой цены", desc: "Если задана в карточке товара" },
 ] as const;
 

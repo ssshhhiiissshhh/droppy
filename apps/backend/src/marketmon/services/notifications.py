@@ -18,7 +18,13 @@ def evaluate_price_change(
     new_price: int | None,
     old_price: int | None,
 ) -> AlertDecision:
-    """Решить, посылать ли алёрт о падении цены."""
+    """Решить, посылать ли алёрт о падении цены.
+
+    Для процентных правил считаем падение от цены добавления, а не от
+    последнего случайного пика. Иначе сценарий 5 706 -> 6 109 -> 6 089
+    выглядит для пользователя как рост цены, хотя внутри последнего poll'а
+    это маленькое снижение.
+    """
     if new_price is None or old_price is None:
         return AlertDecision(False, "")
     if new_price >= old_price:
@@ -31,14 +37,23 @@ def evaluate_price_change(
             return AlertDecision(False, "")
         return AlertDecision(True, "price_drop")
 
+    if subscription.added_price <= 0:
+        return AlertDecision(False, "")
+
     if rule == "any_drop":
-        return AlertDecision(True, "price_drop")
+        return AlertDecision(new_price < subscription.added_price, "price_drop")
 
     if rule == "drop_5pct":
-        return AlertDecision((old_price - new_price) / old_price >= 0.05, "price_drop")
+        return AlertDecision(
+            (subscription.added_price - new_price) / subscription.added_price >= 0.05,
+            "price_drop",
+        )
 
     if rule == "drop_10pct":
-        return AlertDecision((old_price - new_price) / old_price >= 0.10, "price_drop")
+        return AlertDecision(
+            (subscription.added_price - new_price) / subscription.added_price >= 0.10,
+            "price_drop",
+        )
 
     return AlertDecision(False, "")
 

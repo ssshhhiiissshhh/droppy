@@ -29,16 +29,42 @@ def test_any_drop_silent_on_increase() -> None:
     assert not decision.should_send
 
 
+def test_any_drop_silent_when_drop_is_still_above_added_price() -> None:
+    sub = _make_sub("any_drop")
+    sub.added_price = 570600
+
+    decision = evaluate_price_change(sub, new_price=608900, old_price=610900)
+
+    assert not decision.should_send
+
+
 def test_drop_5pct_below_threshold_silent() -> None:
-    decision = evaluate_price_change(_make_sub("drop_5pct"), new_price=970, old_price=1000)
+    decision = evaluate_price_change(_make_sub("drop_5pct"), new_price=9700, old_price=10000)
     # 3% падение — должно молчать
     assert not decision.should_send
 
 
 def test_drop_5pct_above_threshold_fires() -> None:
-    decision = evaluate_price_change(_make_sub("drop_5pct"), new_price=940, old_price=1000)
+    decision = evaluate_price_change(_make_sub("drop_5pct"), new_price=9400, old_price=10000)
     # 6% падение — должно сработать
     assert decision.should_send
+
+
+def test_drop_5pct_uses_added_price_not_previous_peak() -> None:
+    sub = _make_sub("drop_5pct")
+    sub.added_price = 570600
+
+    decision = evaluate_price_change(sub, new_price=608900, old_price=610900)
+
+    assert not decision.should_send
+
+
+def test_drop_10pct_uses_added_price() -> None:
+    sub = _make_sub("drop_10pct")
+    sub.added_price = 10000
+
+    assert evaluate_price_change(sub, new_price=9100, old_price=12000).should_send is False
+    assert evaluate_price_change(sub, new_price=9000, old_price=12000).should_send is True
 
 
 def test_below_target_fires_when_price_at_or_under() -> None:
