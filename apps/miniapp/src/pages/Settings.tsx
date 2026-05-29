@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
-import { hapticImpact } from "@/lib/telegram";
+import { hapticImpact, hapticNotify } from "@/lib/telegram";
 
 const DEFAULT_RULES = [
   { value: "any_drop", title: "При любом падении", desc: "Даже если −10 ₽" },
@@ -10,7 +11,13 @@ const DEFAULT_RULES = [
   { value: "below_target", title: "Достижение целевой цены", desc: "Если задана в карточке товара" },
 ] as const;
 
+const SUPPORT_EMAIL = "droppy.app@yandex.com";
+const PRIVACY_URL = "https://droppy.app/privacy";
+const TERMS_URL = "https://droppy.app/terms";
+
 export function Settings() {
+  const [deleteArmed, setDeleteArmed] = useState(false);
+  const [accountDeleted, setAccountDeleted] = useState(false);
   const meQuery = useQuery({
     queryKey: ["me"],
     queryFn: () => api.getMe(),
@@ -21,6 +28,18 @@ export function Settings() {
     mutationFn: (patch: Parameters<typeof api.updateMe>[0]) => api.updateMe(patch),
     onSuccess: (data) => {
       queryClient.setQueryData(["me"], data);
+    },
+  });
+  const deleteMutation = useMutation({
+    mutationFn: () => api.deleteMe(),
+    onSuccess: () => {
+      hapticNotify("success");
+      setAccountDeleted(true);
+      setDeleteArmed(false);
+      queryClient.clear();
+    },
+    onError: () => {
+      hapticNotify("error");
     },
   });
 
@@ -91,6 +110,69 @@ export function Settings() {
           updateMutation.mutate({ notify_back_in_stock: v });
         }}
       />
+
+      <SectionLabel>Документы и поддержка</SectionLabel>
+      <div className="rounded-xl border border-tg-secondary-bg overflow-hidden bg-tg-bg">
+        <LinkRow title="Privacy Policy" desc="Какие данные хранит Droppy" href={PRIVACY_URL} />
+        <LinkRow title="Terms of Service" desc="Условия использования" href={TERMS_URL} />
+        <LinkRow
+          title={SUPPORT_EMAIL}
+          desc="Почта поддержки"
+          href={`mailto:${SUPPORT_EMAIL}`}
+        />
+      </div>
+
+      <SectionLabel>Данные аккаунта</SectionLabel>
+      <div className="rounded-xl border border-red-500/25 bg-red-500/5 p-3">
+        {accountDeleted ? (
+          <div>
+            <div className="text-[13px] text-red-200">Данные удалены</div>
+            <div className="text-[11px] text-tg-hint mt-1">
+              Профиль, подписки и персональные логи уведомлений удалены. Общая история цен товаров осталась без привязки к тебе.
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="text-[13px] text-red-200">Удалить мои данные</div>
+            <div className="text-[11px] text-tg-hint mt-1">
+              Удалим профиль, подписки, настройки уведомлений и персональные логи алертов. Действие нельзя отменить.
+            </div>
+            <div className="mt-3 flex gap-2">
+              {deleteArmed && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticImpact();
+                    setDeleteArmed(false);
+                  }}
+                  className="flex-1 rounded-lg border border-tg-secondary-bg px-3 py-2 text-[13px] text-tg-text"
+                >
+                  Отмена
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={deleteMutation.isPending}
+                onClick={() => {
+                  hapticImpact(deleteArmed ? "heavy" : "medium");
+                  if (!deleteArmed) {
+                    setDeleteArmed(true);
+                    return;
+                  }
+                  deleteMutation.mutate();
+                }}
+                className="flex-1 rounded-lg bg-red-500 px-3 py-2 text-[13px] font-medium text-white disabled:opacity-60"
+              >
+                {deleteMutation.isPending
+                  ? "Удаляем…"
+                  : deleteArmed
+                    ? "Подтвердить удаление"
+                    : "Удалить данные"}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -130,5 +212,23 @@ function SwitchRow({
         <span className="w-5 h-5 bg-white rounded-full shadow" />
       </button>
     </div>
+  );
+}
+
+function LinkRow({ title, desc, href }: { title: string; desc: string; href: string }) {
+  return (
+    <a
+      href={href}
+      target={href.startsWith("http") ? "_blank" : undefined}
+      rel={href.startsWith("http") ? "noreferrer" : undefined}
+      onClick={() => hapticImpact()}
+      className="flex items-center justify-between border-t border-tg-secondary-bg first:border-t-0 p-3"
+    >
+      <div>
+        <div className="text-[13px]">{title}</div>
+        <div className="text-[11px] text-tg-hint mt-0.5">{desc}</div>
+      </div>
+      <span className="text-tg-hint">›</span>
+    </a>
   );
 }

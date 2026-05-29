@@ -105,4 +105,5 @@ export const api = {
   getMe: () => request<MeData>("/me"),
   updateMe: (patch: Partial<Omit<MeData, "telegram_id" | "username">>) =>
     request<MeData>("/me", { method: "PATCH", body: JSON.stringify(patch) }),
+  deleteMe: () => request<void>("/me", { method: "DELETE" }),
 };

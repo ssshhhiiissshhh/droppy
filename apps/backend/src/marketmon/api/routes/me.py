@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from marketmon.api.deps import CurrentUserId, DBSession
 from marketmon.db.models import User
+from marketmon.services.users import delete_user_account
 
 router = APIRouter(prefix="/me", tags=["me"])
 
@@ -83,3 +84,11 @@ async def update_me(
         notify_back_in_stock=user.notify_back_in_stock,
         default_notify_on=user.default_notify_on,
     )
+
+
+@router.delete("", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_me(
+    user_id: int = CurrentUserId,
+    session: AsyncSession = DBSession,
+) -> None:
+    await delete_user_account(session, user_id)
