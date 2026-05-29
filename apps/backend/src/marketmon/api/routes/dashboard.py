@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from marketmon.api.deps import CurrentUserId, DBSession
 from marketmon.db.models import Product, Subscription, User
+from marketmon.services.referrals import SLOT_BONUS_PER_REFERRAL
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
@@ -55,9 +56,10 @@ async def get_dashboard(
         or 0
     )
 
-    # Слоты
+    # Слоты: ручной бонус + бонус за каждого пришедшего друга.
     bonus = await session.scalar(select(User.slot_bonus).where(User.telegram_id == user_id)) or 0
-    limit = settings.free_tier_slots + bonus
+    referral_bonus = int(referrals) * SLOT_BONUS_PER_REFERRAL
+    limit = settings.free_tier_slots + int(bonus) + referral_bonus
 
     return DashboardResponse(
         tracked_count=int(tracked),
