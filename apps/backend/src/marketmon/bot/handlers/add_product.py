@@ -11,6 +11,7 @@ from marketmon.db.models import Subscription, User
 from marketmon.db.session import get_session
 from marketmon.services import products as products_svc
 from marketmon.services import subscriptions as subs_svc
+from marketmon.services.analytics import EVENT_PRODUCT_ADD, track_event
 from marketmon.wb import WBClient, extract_article_from_input
 from marketmon.wb.parser import should_explain_unrecognized_product_input
 
@@ -82,6 +83,15 @@ async def handle_text(message: Message) -> None:
             notify_on=default_notify,
         )
         session.add(sub)
+        await session.flush()
+        await track_event(
+            session,
+            event_name=EVENT_PRODUCT_ADD,
+            source="bot",
+            user_id=message.from_user.id,
+            product_id=product.wb_article,
+            metadata={"price": sub.added_price},
+        )
 
     price_str = f"{(card.price or 0) / 100:,.0f} ₽".replace(",", " ")
     await message.reply(

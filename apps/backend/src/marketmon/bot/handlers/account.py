@@ -7,6 +7,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMar
 
 from marketmon.config import settings
 from marketmon.db.session import get_session
+from marketmon.services.analytics import EVENT_ACCOUNT_DELETE, track_event
 from marketmon.services.users import delete_user_account
 
 log = structlog.get_logger("bot.account")
@@ -94,6 +95,7 @@ async def cb_delete_confirm(query: CallbackQuery) -> None:
 
     async with get_session() as session:
         result = await delete_user_account(session, query.from_user.id)
+        await track_event(session, event_name=EVENT_ACCOUNT_DELETE, source="bot")
 
     log.info(
         "account_deleted",

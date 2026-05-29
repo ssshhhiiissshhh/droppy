@@ -13,6 +13,7 @@ from marketmon.bot.rendering import (
 )
 from marketmon.db.session import get_session
 from marketmon.services import subscriptions as subs_svc
+from marketmon.services.analytics import EVENT_PRODUCT_DELETE, track_event
 
 log = structlog.get_logger("bot.list")
 router = Router(name="list_products")
@@ -77,6 +78,15 @@ async def cmd_delete(message: Message, command: CommandObject) -> None:
 
     async with get_session() as session:
         deleted = await subs_svc.delete_subscription(session, message.from_user.id, article)
+        if deleted:
+            await track_event(
+                session,
+                event_name=EVENT_PRODUCT_DELETE,
+                source="bot",
+                user_id=message.from_user.id,
+                product_id=article,
+                metadata={"method": "command"},
+            )
 
     if deleted:
         await message.answer("✅ Удалил товар из отслеживания.")
@@ -114,6 +124,15 @@ async def cb_delete(query: CallbackQuery) -> None:
 
     async with get_session() as session:
         deleted = await subs_svc.delete_subscription(session, query.from_user.id, article)
+        if deleted:
+            await track_event(
+                session,
+                event_name=EVENT_PRODUCT_DELETE,
+                source="bot",
+                user_id=query.from_user.id,
+                product_id=article,
+                metadata={"method": "inline"},
+            )
 
     if not deleted:
         await query.answer("Уже удалено", show_alert=False)

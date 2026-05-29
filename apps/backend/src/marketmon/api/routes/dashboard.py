@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from marketmon.api.deps import CurrentUserId, DBSession
 from marketmon.db.models import Product, Subscription, User
+from marketmon.services.analytics import EVENT_MINIAPP_OPEN, track_event
 from marketmon.services.referrals import SLOT_BONUS_PER_REFERRAL
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
@@ -27,6 +28,14 @@ async def get_dashboard(
 ) -> DashboardResponse:
     """Свод метрик для главного экрана mini app."""
     from marketmon.config import settings
+
+    await track_event(
+        session,
+        event_name=EVENT_MINIAPP_OPEN,
+        source="miniapp",
+        user_id=user_id,
+        metadata={"route": "dashboard"},
+    )
 
     # Сколько отслеживается
     tracked = (

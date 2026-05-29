@@ -1,0 +1,64 @@
+# Droppy Analytics
+
+MVP-аналитика хранится в Postgres в таблице `analytics_events`.
+Она нужна, чтобы руками смотреть воронку, активность и retention без внешних
+трекеров.
+
+## Events
+
+Пишем только технические события:
+
+- `bot_start` — пользователь запустил бота.
+- `miniapp_open` — Mini App сделал authenticated `/me`.
+- `product_add` — пользователь успешно добавил товар.
+- `target_set` — пользователь изменил целевую цену.
+- `product_delete` — пользователь удалил товар из отслеживания.
+- `account_delete` — удаление аккаунта, без `user_id`.
+
+Не пишем сырые сообщения, WB-ссылки, Telegram `initData`, токены и другие
+секреты. При удалении аккаунта персональные события пользователя удаляются.
+
+## VPS Reports
+
+После деплоя скрипт доступен в репозитории:
+
+```sh
+/opt/droppy/infra/scripts/analytics-report.sh weekly 7
+/opt/droppy/infra/scripts/analytics-report.sh daily 14
+/opt/droppy/infra/scripts/analytics-report.sh funnel 7
+/opt/droppy/infra/scripts/analytics-report.sh retention
+/opt/droppy/infra/scripts/analytics-report.sh events
+```
+
+Рекомендуемые короткие команды на VPS:
+
+```sh
+ln -sf /opt/droppy/infra/scripts/analytics-report.sh /usr/local/bin/droppy-analytics
+cat >/usr/local/bin/droppy-analytics-weekly <<'SH'
+#!/bin/sh
+exec /usr/local/bin/droppy-analytics weekly 7
+SH
+cat >/usr/local/bin/droppy-analytics-daily <<'SH'
+#!/bin/sh
+exec /usr/local/bin/droppy-analytics daily 14
+SH
+chmod +x /usr/local/bin/droppy-analytics /usr/local/bin/droppy-analytics-weekly /usr/local/bin/droppy-analytics-daily
+```
+
+## Codex Automation Prompt
+
+Используй этот промпт для weekly-автоматизации Codex:
+
+```text
+Подключись к VPS Droppy по текущему SSH-доступу из проекта.
+Запусти /usr/local/bin/droppy-analytics-weekly.
+Сформируй короткий отчет на русском:
+- активные и новые пользователи;
+- воронка bot_start -> miniapp_open -> product_add -> target_set;
+- удаленные товары и account_delete, если есть;
+- retention, если уже есть ненулевая неделя 1+;
+- 2-3 практических вывода, что улучшать дальше.
+Не показывай сырые user_id без необходимости. Не меняй данные на сервере.
+```
+
+Для ручного запроса в чате достаточно написать: `дай аналитику Droppy за неделю`.

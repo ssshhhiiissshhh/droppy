@@ -9,6 +9,12 @@ from marketmon.api.deps import CurrentUserId, DBSession
 from marketmon.db.models import Product, Subscription, User
 from marketmon.services import products as products_svc
 from marketmon.services import subscriptions as subs_svc
+from marketmon.services.analytics import (
+    EVENT_PRODUCT_ADD,
+    EVENT_PRODUCT_DELETE,
+    EVENT_TARGET_SET,
+    track_event,
+)
 from marketmon.wb import WBClient
 
 router = APIRouter(prefix="/subscriptions", tags=["subscriptions"])
@@ -106,6 +112,14 @@ async def add_subscription(
     )
     session.add(sub)
     await session.flush()
+    await track_event(
+        session,
+        event_name=EVENT_PRODUCT_ADD,
+        source="miniapp",
+        user_id=user_id,
+        product_id=product.wb_article,
+        metadata={"price": sub.added_price},
+    )
 
     return SubscriptionItem(
         article=product.wb_article,
@@ -140,6 +154,14 @@ async def update_subscription(
     if "target_price" in fields_set:
         # Может быть int (поставить цель) или None (очистить)
         sub.target_price = payload.target_price
+        await track_event(
+            session,
+            event_name=EVENT_TARGET_SET,
+            source="miniapp",
+            user_id=user_id,
+            product_id=article,
+            metadata={"target_price": payload.target_price},
+        )
     if "notify_on" in fields_set and payload.notify_on is not None:
         if payload.notify_on not in ALLOWED_NOTIFY:
             raise HTTPException(
@@ -177,8 +199,16 @@ async def delete_subscription(
     user_id: int = CurrentUserId,
     session: AsyncSession = DBSession,
 ) -> None:
-    await session.execute(
+    result = await session.execute(
         delete(Subscription).where(
             Subscription.user_id == user_id, Subscription.product_id == article
         )
     )
+    if result.rowcount:
+        await track_event(
+            session,
+            event_name=EVENT_PRODUCT_DELETE,
+            source="miniapp",
+            user_id=user_id,
+            product_id=article,
+        )
