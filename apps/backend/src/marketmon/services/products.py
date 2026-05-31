@@ -70,3 +70,19 @@ async def bulk_insert_history(
     )
     result = await session.execute(stmt)
     return result.rowcount or 0
+
+
+async def insert_current_price_snapshot(
+    session: AsyncSession,
+    product_id: int,
+    price: int | None,
+    in_stock: bool,
+    observed_at: datetime | None = None,
+) -> int:
+    """Добавить в историю актуальную цену карточки WB, если она известна."""
+    if price is None:
+        return 0
+
+    observed_at = observed_at or datetime.now(UTC)
+    point = PricePoint(timestamp_unix=int(observed_at.timestamp()), price=price)
+    return await bulk_insert_history(session, product_id, [point], in_stock=in_stock)

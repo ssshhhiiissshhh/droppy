@@ -1,8 +1,11 @@
 """Клиент к публичным endpoints Wildberries для текущих и исторических цен."""
 
 import asyncio
+import json
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
 
 import httpx
 import structlog
@@ -24,6 +27,11 @@ HISTORY_URL_FALLBACK = "https://wbx-content-v2.wbstatic.net/price-history/{artic
 IMAGE_URL_TEMPLATE = (
     "https://basket-{basket:02d}.wbbasket.ru/vol{vol}/part{part}/{article}/images/c516x688/1.webp"
 )
+USER_AGENT = "Mozilla/5.0 (Droppy price tracker)"
+
+
+class WBUnavailableError(RuntimeError):
+    """WB card API is temporarily unavailable."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,9 +139,10 @@ class WBClient:
     """Тонкая обёртка над публичными endpoints WB."""
 
     def __init__(self, timeout: float = 10.0):
+        self._timeout = timeout
         self._client = httpx.AsyncClient(
             timeout=timeout,
-            headers={"User-Agent": "Mozilla/5.0 (Droppy price tracker)"},
+            headers={"User-Agent": USER_AGENT},
         )
 
     async def close(self) -> None:
@@ -158,14 +167,24 @@ class WBClient:
             "dest": "-1257786",
             "nm": ";".join(str(a) for a in articles),
         }
-        response = await self._client.get(CARD_DETAIL_URL, params=params)
-        response.raise_for_status()
-        payload = response.json()
+        url = f"{CARD_DETAIL_URL}?{urlencode(params)}"
+        try:
+            # WB currently blocks httpx from some datacenter networks with 403,
+            # while the same request through Python's standard HTTP client works.
+            payload = await asyncio.to_thread(self._fetch_json_with_urllib, url)
+        except (OSError, ValueError) as exc:
+            logger.warning("wb_cards_failed", count=len(articles), error=str(exc))
+            raise WBUnavailableError("Wildberries card API is unavailable") from exc
 
         # v4 кладёт products в корень, у v1/v2 раньше было payload["data"]["products"].
         # На всякий случай поддерживаем оба варианта, если WB снова поменяют формат.
         products = payload.get("products") or payload.get("data", {}).get("products", [])
         return [self._parse_card(p) for p in products]
+
+    def _fetch_json_with_urllib(self, url: str) -> Any:
+        request = Request(url, headers={"User-Agent": USER_AGENT})
+        with urlopen(request, timeout=self._timeout) as response:
+            return json.load(response)
 
     async def fetch_price_history(self, article: int) -> list[PricePoint]:
         """Получить полную историю цен товара. Пробуем basket, затем wbx fallback."""

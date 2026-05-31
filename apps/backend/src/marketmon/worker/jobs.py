@@ -13,7 +13,7 @@ from marketmon.services.notifications import (
     evaluate_price_change,
     evaluate_stock_return,
 )
-from marketmon.wb import WBClient
+from marketmon.wb import WBClient, WBUnavailableError
 
 logger = structlog.get_logger(__name__)
 
@@ -67,8 +67,12 @@ async def poll_prices_job(bot: Bot) -> None:
     articles = [p.wb_article for p in stale]
     logger.info("poll_prices_started", count=len(articles))
 
-    async with WBClient() as wb:
-        cards = await wb.fetch_cards(articles)
+    try:
+        async with WBClient() as wb:
+            cards = await wb.fetch_cards(articles)
+    except WBUnavailableError as exc:
+        logger.warning("poll_prices_wb_unavailable", error=str(exc))
+        return
 
     cards_by_article = {c.article: c for c in cards}
     now = datetime.now(UTC)
