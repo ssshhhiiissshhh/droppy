@@ -1,0 +1,94 @@
+name: deploy-production
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/backend/**"
+      - "apps/miniapp/**"
+      - "infra/**"
+      - ".github/workflows/deploy-production.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  verify-backend:
+    runs-on: ubuntu-latest
+    env:
+      BOT_TOKEN: ci-stub-token
+    defaults:
+      run:
+        working-directory: apps/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install deps
+        run: uv sync --all-groups
+      - name: Ruff check
+        run: uv run ruff check .
+      - name: Ruff format
+        run: uv run ruff format --check .
+      - name: Pytest
+        run: uv run pytest -v
+
+  verify-miniapp:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/miniapp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/miniapp/package-lock.json
+      - name: Install deps
+        run: npm ci --no-audit --no-fund
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
+
+  deploy:
+    needs: [verify-backend, verify-miniapp]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Configure deploy-only SSH key
+        env:
+          DROPPY_DEPLOY_HOST: ${{ secrets.DROPPY_DEPLOY_HOST }}
+          DROPPY_DEPLOY_KNOWN_HOSTS: ${{ secrets.DROPPY_DEPLOY_KNOWN_HOSTS }}
+          DROPPY_DEPLOY_SSH_KEY: ${{ secrets.DROPPY_DEPLOY_SSH_KEY }}
+          DROPPY_DEPLOY_USER: ${{ secrets.DROPPY_DEPLOY_USER }}
+        run: |
+          test -n "$DROPPY_DEPLOY_HOST"
+          test -n "$DROPPY_DEPLOY_KNOWN_HOSTS"
+          test -n "$DROPPY_DEPLOY_SSH_KEY"
+          test -n "$DROPPY_DEPLOY_USER"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DROPPY_DEPLOY_SSH_KEY" > ~/.ssh/droppy_deploy
+          printf '%s\n' "$DROPPY_DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/droppy_deploy ~/.ssh/known_hosts
+
+      - name: Deploy current main to VPS
+        env:
+          DROPPY_DEPLOY_HOST: ${{ secrets.DROPPY_DEPLOY_HOST }}
+          DROPPY_DEPLOY_USER: ${{ secrets.DROPPY_DEPLOY_USER }}
+        run: |
+          ssh \
+            -T \
+            -i ~/.ssh/droppy_deploy \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            "$DROPPY_DEPLOY_USER@$DROPPY_DEPLOY_HOST"

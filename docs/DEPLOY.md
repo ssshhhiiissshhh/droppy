@@ -87,9 +87,43 @@ CORS_ORIGINS=https://app.droppy.ru
 
 ## Обновление кода
 
+После merge в `main` GitHub Actions workflow `deploy-production` автоматически:
+
+1. прогоняет backend lint/tests и Mini App typecheck/build;
+2. подключается к VPS отдельным deploy-only SSH-ключом;
+3. запускает `/usr/local/bin/droppy-deploy`;
+4. подтягивает `main`, пересобирает контейнеры и ждёт успешный health-check.
+
+Workflow запускается при изменениях в `apps/backend`, `apps/miniapp`, `infra` или
+самом deploy workflow. Landing выкатывается отдельно через Vercel.
+
+Для первоначальной настройки установи серверный скрипт:
+
+```bash
+install -m 0755 /opt/droppy/infra/scripts/deploy-production.sh /usr/local/bin/droppy-deploy
+```
+
+В GitHub Actions должны быть repository secrets:
+
+```text
+DROPPY_DEPLOY_HOST
+DROPPY_DEPLOY_USER
+DROPPY_DEPLOY_SSH_KEY
+DROPPY_DEPLOY_KNOWN_HOSTS
+```
+
+Публичный ключ для `DROPPY_DEPLOY_SSH_KEY` добавляется в
+`/root/.ssh/authorized_keys` с ограничением:
+
+```text
+command="/usr/local/bin/droppy-deploy",restrict ssh-ed25519 <public-key> github-actions-droppy-deploy
+```
+
+Ручной fallback:
+
 ```bash
 cd /opt/droppy
-git pull
+git pull --ff-only
 cd infra
 docker compose up -d --build
 ```
