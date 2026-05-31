@@ -1,8 +1,10 @@
 """Тесты парсинга ответа card.wb.ru (v4 формат)."""
 
+from unittest.mock import patch
+
 import pytest
 
-from marketmon.wb.client import WBClient, _basket_for_article
+from marketmon.wb.client import WBClient, WBUnavailableError, _basket_for_article
 
 
 def test_parse_v4_card_with_product_price() -> None:
@@ -121,3 +123,36 @@ def test_basket_returns_vol_and_part() -> None:
     vol, part, _ = _basket_for_article(544988575)
     assert vol == 5449
     assert part == 544988
+
+
+@pytest.mark.asyncio
+async def test_fetch_cards_uses_standard_http_client() -> None:
+    payload = {
+        "products": [
+            {
+                "id": 12345678,
+                "name": "Тестовый товар",
+                "brand": "TestBrand",
+                "sizes": [{"price": {"product": 350000}, "stocks": [{"qty": 5}]}],
+            }
+        ]
+    }
+
+    async with WBClient() as wb:
+        with patch.object(wb, "_fetch_json_with_urllib", return_value=payload) as fetch:
+            cards = await wb.fetch_cards([12345678])
+
+    assert cards[0].price == 350000
+    fetch.assert_called_once_with(
+        "https://card.wb.ru/cards/v4/detail?appType=1&curr=rub&dest=-1257786&nm=12345678"
+    )
+
+
+@pytest.mark.asyncio
+async def test_fetch_cards_wraps_upstream_error() -> None:
+    async with WBClient() as wb:
+        with (
+            patch.object(wb, "_fetch_json_with_urllib", side_effect=OSError("blocked")),
+            pytest.raises(WBUnavailableError),
+        ):
+            await wb.fetch_cards([12345678])

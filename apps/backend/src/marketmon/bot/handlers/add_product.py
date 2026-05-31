@@ -12,7 +12,7 @@ from marketmon.db.session import get_session
 from marketmon.services import products as products_svc
 from marketmon.services import subscriptions as subs_svc
 from marketmon.services.analytics import EVENT_PRODUCT_ADD, track_event
-from marketmon.wb import WBClient, extract_article_from_input
+from marketmon.wb import WBClient, WBUnavailableError, extract_article_from_input
 from marketmon.wb.parser import should_explain_unrecognized_product_input
 
 router = Router(name="add_product")
@@ -54,18 +54,24 @@ async def handle_text(message: Message) -> None:
             )
             return
 
-        async with WBClient() as wb:
-            cards = await wb.fetch_cards([article])
-            if not cards:
-                await message.reply("Товар не найден на Wildberries.")
-                return
+        try:
+            async with WBClient() as wb:
+                cards = await wb.fetch_cards([article])
+                if not cards:
+                    await message.reply("Товар не найден на Wildberries.")
+                    return
 
-            # Подтягиваем фотку — отдельным HEAD-сканом, потому что v4 API её не отдаёт.
-            # Угаданный basket из таблицы пробуем первым, потом ±5 соседних.
-            image_url = await wb.find_image_url(article)
-            card = replace(cards[0], image_url=image_url)
+                # Подтягиваем фотку — отдельным HEAD-сканом, потому что v4 API её не отдаёт.
+                # Угаданный basket из таблицы пробуем первым, потом ±5 соседних.
+                image_url = await wb.find_image_url(article)
+                card = replace(cards[0], image_url=image_url)
 
-            history = await wb.fetch_price_history(article)
+                history = await wb.fetch_price_history(article)
+        except WBUnavailableError:
+            await message.reply(
+                "Wildberries временно не отвечает. Попробуй добавить товар чуть позже."
+            )
+            return
 
         product = await products_svc.upsert_product(session, card)
 

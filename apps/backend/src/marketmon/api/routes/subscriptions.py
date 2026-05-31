@@ -15,7 +15,7 @@ from marketmon.services.analytics import (
     EVENT_TARGET_SET,
     track_event,
 )
-from marketmon.wb import WBClient
+from marketmon.wb import WBClient, WBUnavailableError
 
 router = APIRouter(prefix="/subscriptions", tags=["subscriptions"])
 
@@ -89,8 +89,14 @@ async def add_subscription(
         raise HTTPException(status.HTTP_403_FORBIDDEN, f"Slot limit reached ({limit})")
 
     # Подтягиваем товар с WB
-    async with WBClient() as wb:
-        cards = await wb.fetch_cards([payload.article])
+    try:
+        async with WBClient() as wb:
+            cards = await wb.fetch_cards([payload.article])
+    except WBUnavailableError as exc:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Wildberries is temporarily unavailable",
+        ) from exc
     if not cards:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Product not found on WB")
     card = cards[0]
