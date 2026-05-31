@@ -101,6 +101,12 @@ async def add_subscription(
         history = await wb.fetch_price_history(payload.article)
     if history:
         await products_svc.bulk_insert_history(session, product.wb_article, history)
+    await products_svc.insert_current_price_snapshot(
+        session,
+        product.wb_article,
+        card.price,
+        card.in_stock,
+    )
 
     user_row = await session.get(User, user_id)
     default_notify = user_row.default_notify_on if user_row else "any_drop"
