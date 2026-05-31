@@ -102,7 +102,7 @@ export function ProductDetail() {
       {/* Header с back. 3-col grid чтобы заголовок был дед-центр независимо от ширины кнопок */}
       <div className="grid grid-cols-3 items-center py-1">
         <button
-          onClick={() => navigate(-1)}
+          onClick={() => navigate("/")}
           className="justify-self-start flex items-center gap-1 text-tg-link text-sm"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5">
