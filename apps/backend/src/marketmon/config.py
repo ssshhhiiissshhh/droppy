@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -44,9 +44,17 @@ class Settings(BaseSettings):
     landing_url: str = "https://droppy-chi.vercel.app"
 
     # WB worker
-    wb_poll_interval_minutes: int = 240
+    price_poll_hour_utc: int = 3
     wb_batch_size: int = 100
     wb_request_delay_seconds: float = 2.5
+
+    # Ozon via ImPrice. Polling is opt-in because every SKU consumes a paid check.
+    imprice_cabinet_id: str | None = None
+    imprice_api_key: SecretStr | None = None
+    ozon_poll_enabled: bool = False
+    ozon_batch_size: int = 20
+    imprice_result_poll_attempts: int = 10
+    imprice_result_poll_delay_seconds: float = 1.0
 
     # Бизнес-логика
     free_tier_slots: int = 20

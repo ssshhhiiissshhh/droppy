@@ -9,7 +9,8 @@ from marketmon.bot.rendering import (
 
 def _view(article=1, name="Test", current=10000, added=10000, in_stock=True):
     return SubscriptionView(
-        article=article,
+        product_id=article,
+        marketplace="wildberries",
         name=name,
         current_price=current,
         added_price=added,

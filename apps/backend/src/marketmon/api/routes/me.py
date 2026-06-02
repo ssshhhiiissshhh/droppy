@@ -21,6 +21,7 @@ class MeResponse(BaseModel):
     notifications_enabled: bool
     notify_back_in_stock: bool
     default_notify_on: str
+    ozon_checks_balance: int
 
 
 class UpdateMeRequest(BaseModel):
@@ -60,6 +61,7 @@ async def get_me(
         notifications_enabled=user.notifications_enabled,
         notify_back_in_stock=user.notify_back_in_stock,
         default_notify_on=user.default_notify_on,
+        ozon_checks_balance=user.ozon_checks_balance,
     )
 
 
@@ -91,6 +93,7 @@ async def update_me(
         notifications_enabled=user.notifications_enabled,
         notify_back_in_stock=user.notify_back_in_stock,
         default_notify_on=user.default_notify_on,
+        ozon_checks_balance=user.ozon_checks_balance,
     )
 
 

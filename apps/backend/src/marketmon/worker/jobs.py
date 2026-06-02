@@ -9,10 +9,12 @@ from sqlalchemy import select
 from marketmon.config import settings
 from marketmon.db.models import AlertLog, PriceHistory, Product, Subscription, User
 from marketmon.db.session import get_session
+from marketmon.ozon import OzonClient, OzonUnavailableError
 from marketmon.services.notifications import (
     evaluate_price_change,
     evaluate_stock_return,
 )
+from marketmon.services.ozon_checks import consume_ozon_checks_for_product
 from marketmon.wb import WBClient, WBUnavailableError
 
 logger = structlog.get_logger(__name__)
@@ -34,7 +36,14 @@ async def _has_history_point_within(
 
 
 async def poll_prices_job(bot: Bot) -> None:
-    """Опросить N самых "старых" товаров на WB и обновить их состояние.
+    """Poll enabled marketplace sources and update product state."""
+    await _poll_wb_prices(bot)
+    if settings.ozon_poll_enabled:
+        await _poll_ozon_prices(bot)
+
+
+async def _poll_wb_prices(bot: Bot) -> None:
+    """Опросить N самых "старых" товаров WB и обновить их состояние.
 
     Запись в price_history:
     - всегда при изменении цены или статуса наличия;
@@ -52,6 +61,7 @@ async def poll_prices_job(bot: Bot) -> None:
             (
                 await session.execute(
                     select(Product)
+                    .where(Product.marketplace == "wildberries")
                     .order_by(Product.last_checked_at.asc().nulls_first())
                     .limit(settings.wb_batch_size)
                 )
@@ -64,7 +74,7 @@ async def poll_prices_job(bot: Bot) -> None:
         logger.debug("poll_prices_no_products")
         return
 
-    articles = [p.wb_article for p in stale]
+    articles = [int(p.external_id) for p in stale]
     logger.info("poll_prices_started", count=len(articles))
 
     try:
@@ -75,101 +85,170 @@ async def poll_prices_job(bot: Bot) -> None:
         return
 
     cards_by_article = {c.article: c for c in cards}
-    now = datetime.now(UTC)
-
     for product in stale:
-        card = cards_by_article.get(product.wb_article)
+        card = cards_by_article.get(int(product.external_id))
         if card is None:
             continue
+        await _update_product_state(
+            bot=bot,
+            product=product,
+            price=card.price,
+            in_stock=card.in_stock,
+        )
 
-        old_price = product.last_price
-        old_in_stock = product.last_in_stock
+    logger.info("poll_prices_done", marketplace="wildberries", count=len(stale))
 
-        # Запись в историю — если поменялось ИЛИ если за сутки не было ни одной точки
-        price_changed = card.price is not None and card.price != old_price
-        stock_changed = card.in_stock != old_in_stock
 
-        async with get_session() as session:
-            # Обновим товар
-            db_product = await session.get(Product, product.wb_article)
-            if db_product is None:
-                continue
-            # Сохраняем последнюю известную цену — не затираем None'ом при исчезновении.
-            if card.price is not None:
-                db_product.last_price = card.price
-            db_product.last_in_stock = card.in_stock
-            db_product.last_checked_at = now
-
-            should_snapshot = price_changed or stock_changed
-            if not should_snapshot and card.price is not None:
-                # Точки за последние 24ч нет — пишем daily snapshot
-                has_recent = await _has_history_point_within(
-                    session, product.wb_article, now, timedelta(hours=24)
-                )
-                should_snapshot = not has_recent
-
-            # price=None означает "товар исчез" — в историю такие точки не пишем,
-            # иначе график получит ложный минимум.
-            if should_snapshot and card.price is not None:
-                session.add(
-                    PriceHistory(
-                        product_id=product.wb_article,
-                        observed_at=now,
-                        price=card.price,
-                        in_stock=card.in_stock,
+async def _poll_ozon_prices(bot: Bot) -> None:
+    """Poll Ozon through ImPrice. Each SKU consumes one provider check."""
+    async with get_session() as session:
+        stale = (
+            (
+                await session.execute(
+                    select(Product)
+                    .join(Subscription, Subscription.product_id == Product.id)
+                    .join(User, User.telegram_id == Subscription.user_id)
+                    .where(
+                        Product.marketplace == "ozon",
+                        Subscription.paused.is_(False),
+                        User.ozon_checks_balance > 0,
                     )
+                    .distinct()
+                    .order_by(Product.last_checked_at.asc().nulls_first())
+                    .limit(settings.ozon_batch_size)
                 )
+            )
+            .scalars()
+            .all()
+        )
 
-            # Алерты — только при реальном изменении (не на daily snapshot)
-            if price_changed or stock_changed:
-                subs = (
-                    (
-                        await session.execute(
-                            select(Subscription).where(
-                                Subscription.product_id == product.wb_article,
-                                Subscription.paused.is_(False),
-                            )
-                        )
-                    )
-                    .scalars()
-                    .all()
+    if not stale:
+        logger.debug("poll_prices_no_products", marketplace="ozon")
+        return
+
+    skus = [p.external_id for p in stale]
+    logger.info("poll_prices_started", marketplace="ozon", count=len(skus))
+    try:
+        async with OzonClient() as ozon:
+            prices = await ozon.fetch_prices(skus)
+    except OzonUnavailableError as exc:
+        logger.warning("poll_prices_ozon_unavailable", error=str(exc))
+        return
+
+    prices_by_sku = {item.sku: item for item in prices}
+    for product in stale:
+        item = prices_by_sku.get(product.external_id)
+        if item is None:
+            continue
+        await _update_product_state(
+            bot=bot,
+            product=product,
+            price=item.price,
+            in_stock=item.in_stock,
+            bill_ozon_subscriptions=True,
+        )
+
+    logger.info("poll_prices_done", marketplace="ozon", count=len(stale))
+
+
+async def _update_product_state(
+    *,
+    bot: Bot,
+    product: Product,
+    price: int | None,
+    in_stock: bool,
+    bill_ozon_subscriptions: bool = False,
+) -> None:
+    """Persist one marketplace snapshot and send relevant alerts."""
+    now = datetime.now(UTC)
+
+    old_price = product.last_price
+    old_in_stock = product.last_in_stock
+
+    # Запись в историю — если поменялось ИЛИ если за сутки не было ни одной точки
+    price_changed = price is not None and price != old_price
+    stock_changed = in_stock != old_in_stock
+
+    async with get_session() as session:
+        charged_user_ids: set[int] | None = None
+        if bill_ozon_subscriptions:
+            charged_user_ids = await consume_ozon_checks_for_product(session, product.id)
+            if not charged_user_ids:
+                return
+
+        # Обновим товар
+        db_product = await session.get(Product, product.id)
+        if db_product is None:
+            return
+        # Сохраняем последнюю известную цену — не затираем None'ом при исчезновении.
+        if price is not None:
+            db_product.last_price = price
+        db_product.last_in_stock = in_stock
+        db_product.last_checked_at = now
+
+        should_snapshot = price_changed or stock_changed
+        if not should_snapshot and price is not None:
+            # Точки за последние 24ч нет — пишем daily snapshot
+            has_recent = await _has_history_point_within(
+                session, product.id, now, timedelta(hours=24)
+            )
+            should_snapshot = not has_recent
+
+        # price=None означает "товар исчез" — в историю такие точки не пишем,
+        # иначе график получит ложный минимум.
+        if should_snapshot and price is not None:
+            session.add(
+                PriceHistory(
+                    product_id=product.id,
+                    observed_at=now,
+                    price=price,
+                    in_stock=in_stock,
                 )
+            )
 
-                # Грузим пользовательские настройки одним батчем
-                user_ids = list({sub.user_id for sub in subs})
-                user_prefs = {
-                    u.telegram_id: u
-                    for u in (
-                        await session.execute(select(User).where(User.telegram_id.in_(user_ids)))
-                    )
-                    .scalars()
-                    .all()
-                }
+        # Алерты — только при реальном изменении (не на daily snapshot)
+        if price_changed or stock_changed:
+            subscriptions_stmt = select(Subscription).where(
+                Subscription.product_id == product.id,
+                Subscription.paused.is_(False),
+            )
+            if charged_user_ids is not None:
+                subscriptions_stmt = subscriptions_stmt.where(
+                    Subscription.user_id.in_(charged_user_ids)
+                )
+            subs = (await session.execute(subscriptions_stmt)).scalars().all()
 
-                for sub in subs:
-                    user = user_prefs.get(sub.user_id)
-                    # Глобально выключенные уведомления пропускаем целиком
-                    if user and not user.notifications_enabled:
+            # Грузим пользовательские настройки одним батчем
+            user_ids = list({sub.user_id for sub in subs})
+            user_prefs = {
+                u.telegram_id: u
+                for u in (await session.execute(select(User).where(User.telegram_id.in_(user_ids))))
+                .scalars()
+                .all()
+            }
+
+            for sub in subs:
+                user = user_prefs.get(sub.user_id)
+                # Глобально выключенные уведомления пропускаем целиком
+                if user and not user.notifications_enabled:
+                    continue
+
+                decision = evaluate_price_change(sub, price, old_price)
+                if not decision.should_send and stock_changed:
+                    # Возврат в наличие — отдельный toggle у юзера
+                    if user and not user.notify_back_in_stock:
                         continue
+                    decision = evaluate_stock_return(sub, in_stock, old_in_stock)
 
-                    decision = evaluate_price_change(sub, card.price, old_price)
-                    if not decision.should_send and stock_changed:
-                        # Возврат в наличие — отдельный toggle у юзера
-                        if user and not user.notify_back_in_stock:
-                            continue
-                        decision = evaluate_stock_return(sub, card.in_stock, old_in_stock)
-
-                    if decision.should_send:
-                        await _send_alert(
-                            bot=bot,
-                            session=session,
-                            sub=sub,
-                            product=db_product,
-                            alert_type=decision.alert_type,
-                            triggered_price=card.price or 0,
-                        )
-
-    logger.info("poll_prices_done", count=len(stale))
+                if decision.should_send:
+                    await _send_alert(
+                        bot=bot,
+                        session=session,
+                        sub=sub,
+                        product=db_product,
+                        alert_type=decision.alert_type,
+                        triggered_price=price or 0,
+                    )
 
 
 async def _send_alert(
@@ -198,7 +277,7 @@ async def _send_alert(
     session.add(
         AlertLog(
             user_id=sub.user_id,
-            product_id=product.wb_article,
+            product_id=product.id,
             alert_type=alert_type,
             triggered_price=triggered_price,
         )

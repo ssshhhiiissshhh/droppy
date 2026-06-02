@@ -17,6 +17,8 @@ interface Props {
   addedAtIso?: string;
   /** Целевая цена в копейках — показываем как горизонтальную пунктирную линию. */
   targetKopecks?: number | null;
+  /** Площадка нужна только для понятной подписи линии цены. */
+  marketplace?: "wildberries" | "ozon";
 }
 
 const TICK_COLOR = "#888780";
@@ -35,7 +37,7 @@ function CustomTooltip({ active, payload }: { active?: boolean; payload?: Array<
   );
 }
 
-export function PriceChart({ history, addedAtIso, targetKopecks }: Props) {
+export function PriceChart({ history, addedAtIso, targetKopecks, marketplace = "wildberries" }: Props) {
   if (history.length === 0) {
     return (
       <div className="text-center text-[12px] text-tg-hint py-6">
@@ -135,7 +137,7 @@ export function PriceChart({ history, addedAtIso, targetKopecks }: Props) {
       <div className="flex flex-wrap gap-3 mt-3 px-1 text-[10px] text-tg-hint">
         <span className="flex items-center gap-1.5">
           <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#2481cc]" />
-          цена WB
+          цена {marketplace === "ozon" ? "Ozon" : "WB"}
         </span>
         {targetRub !== null && (
           <span className="flex items-center gap-1.5 text-[#0f6e56]">

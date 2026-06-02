@@ -42,14 +42,21 @@ export function ProductList() {
         />
       )}
 
+      {dash && dash.ozon_checks_balance === 0 && subs.some((sub) => sub.marketplace === "ozon") && (
+        <div className="rounded-xl bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
+          Проверки Ozon закончились. Товары останутся в списке, но ежедневные обновления
+          приостановлены. Пополнить баланс можно в профиле.
+        </div>
+      )}
+
       {subs.length === 0 ? (
         <div className="text-center text-tg-hint mt-12 px-6">
-          Пока пусто. Пришли в чат боту ссылку на товар с Wildberries — и он появится здесь.
+          Пока пусто. Пришли в чат боту ссылку на товар с маркетплейса — и он появится здесь.
         </div>
       ) : (
         <div className="flex flex-col gap-2">
           {subs.map((sub) => (
-            <ProductCard key={sub.article} sub={sub} />
+            <ProductCard key={sub.id} sub={sub} />
           ))}
         </div>
       )}

@@ -1,4 +1,4 @@
-"""Бизнес-логика по товарам: создание из WB-данных, обновление, история."""
+"""Бизнес-логика по товарам: создание, обновление, история."""
 
 from datetime import UTC, datetime
 
@@ -10,15 +10,29 @@ from marketmon.db.models import PriceHistory, Product
 from marketmon.wb.client import CardInfo, PricePoint
 
 
-async def upsert_product(session: AsyncSession, card: CardInfo) -> Product:
-    """Создать или обновить запись о товаре по данным с card.wb.ru.
+async def upsert_product(
+    session: AsyncSession,
+    card: CardInfo,
+    *,
+    marketplace: str = "wildberries",
+    external_id: str | None = None,
+    canonical_url: str | None = None,
+    price_details: dict | None = None,
+) -> Product:
+    """Создать или обновить запись о товаре по данным маркетплейса.
 
     image_url ставится один раз — при последующих обновлениях не затираем,
     если в новой карточке его нет (parse_card v4 API не отдаёт фотку).
     """
     now = datetime.now(UTC)
+    external_id = external_id or str(card.article)
+    if canonical_url is None and marketplace == "wildberries":
+        canonical_url = f"https://www.wildberries.ru/catalog/{external_id}/detail.aspx"
     stmt = insert(Product).values(
-        wb_article=card.article,
+        marketplace=marketplace,
+        external_id=external_id,
+        canonical_url=canonical_url,
+        price_details=price_details or {},
         name=card.name,
         brand=card.brand,
         image_url=card.image_url,
@@ -27,8 +41,10 @@ async def upsert_product(session: AsyncSession, card: CardInfo) -> Product:
         last_checked_at=now,
     )
     stmt = stmt.on_conflict_do_update(
-        index_elements=["wb_article"],
+        index_elements=["marketplace", "external_id"],
         set_={
+            "canonical_url": func.coalesce(stmt.excluded.canonical_url, Product.canonical_url),
+            "price_details": stmt.excluded.price_details,
             "name": card.name,
             "brand": card.brand,
             # COALESCE: новое значение, если не NULL; иначе оставляем старое из БД
@@ -42,8 +58,44 @@ async def upsert_product(session: AsyncSession, card: CardInfo) -> Product:
     return result.scalar_one()
 
 
-async def get_product(session: AsyncSession, article: int) -> Product | None:
-    result = await session.execute(select(Product).where(Product.wb_article == article))
+async def upsert_ozon_product(
+    session: AsyncSession,
+    *,
+    sku: str,
+    canonical_url: str,
+    price: int | None,
+    in_stock: bool,
+) -> Product:
+    """Create or refresh an Ozon product using ImPrice's price-only response."""
+    now = datetime.now(UTC)
+    stmt = insert(Product).values(
+        marketplace="ozon",
+        external_id=sku,
+        canonical_url=canonical_url,
+        price_details={"source": "imprice", "price_kind": "final_green"},
+        name=f"Ozon товар {sku}",
+        brand=None,
+        image_url=None,
+        last_price=price,
+        last_in_stock=in_stock,
+        last_checked_at=now,
+    )
+    stmt = stmt.on_conflict_do_update(
+        index_elements=["marketplace", "external_id"],
+        set_={
+            "canonical_url": stmt.excluded.canonical_url,
+            "price_details": stmt.excluded.price_details,
+            "last_price": func.coalesce(stmt.excluded.last_price, Product.last_price),
+            "last_in_stock": in_stock,
+            "last_checked_at": now,
+        },
+    ).returning(Product)
+    result = await session.execute(stmt)
+    return result.scalar_one()
+
+
+async def get_product(session: AsyncSession, product_id: int) -> Product | None:
+    result = await session.execute(select(Product).where(Product.id == product_id))
     return result.scalar_one_or_none()
 
 
@@ -79,7 +131,7 @@ async def insert_current_price_snapshot(
     in_stock: bool,
     observed_at: datetime | None = None,
 ) -> int:
-    """Добавить в историю актуальную цену карточки WB, если она известна."""
+    """Добавить в историю актуальную цену карточки, если она известна."""
     if price is None:
         return 0
 

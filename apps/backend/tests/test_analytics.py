@@ -71,12 +71,14 @@ async def test_update_target_tracks_event(session) -> None:
     user_id = 1003
     article = 900001
     session.add(User(telegram_id=user_id, username="dev"))
-    session.add(Product(wb_article=article, name="Test product", last_price=120000))
+    session.add(
+        Product(id=article, external_id=str(article), name="Test product", last_price=120000)
+    )
     session.add(Subscription(user_id=user_id, product_id=article, added_price=130000))
     await session.commit()
 
     await update_subscription(
-        article=article,
+        product_id=article,
         payload=UpdateSubscriptionRequest(target_price=100000),
         user_id=user_id,
         session=session,
@@ -97,11 +99,13 @@ async def test_delete_subscription_tracks_event(session) -> None:
     user_id = 1004
     article = 900002
     session.add(User(telegram_id=user_id, username="dev"))
-    session.add(Product(wb_article=article, name="Test product", last_price=120000))
+    session.add(
+        Product(id=article, external_id=str(article), name="Test product", last_price=120000)
+    )
     session.add(Subscription(user_id=user_id, product_id=article, added_price=130000))
     await session.commit()
 
-    await delete_subscription(article=article, user_id=user_id, session=session)
+    await delete_subscription(product_id=article, user_id=user_id, session=session)
     await session.commit()
 
     event = (

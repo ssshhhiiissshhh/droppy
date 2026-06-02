@@ -14,7 +14,11 @@ router = APIRouter(prefix="/products", tags=["products"])
 
 
 class ProductSummary(BaseModel):
-    article: int
+    id: int
+    article: int | None  # Deprecated: remove after old Mini App builds age out.
+    marketplace: str
+    external_id: str
+    canonical_url: str | None
     name: str
     brand: str | None
     image_url: str | None
@@ -30,16 +34,16 @@ class PricePointResp(BaseModel):
     in_stock: bool
 
 
-@router.get("/{article}", response_model=ProductSummary)
+@router.get("/{product_id}", response_model=ProductSummary)
 async def get_product(
-    article: int,
+    product_id: int,
     user_id: int = CurrentUserId,
     session: AsyncSession = DBSession,
 ) -> ProductSummary:
     stmt = (
         select(Product, Subscription)
-        .join(Subscription, Subscription.product_id == Product.wb_article)
-        .where(Product.wb_article == article, Subscription.user_id == user_id)
+        .join(Subscription, Subscription.product_id == Product.id)
+        .where(Product.id == product_id, Subscription.user_id == user_id)
     )
     row = (await session.execute(stmt)).first()
     if row is None:
@@ -47,7 +51,11 @@ async def get_product(
 
     product, sub = row
     return ProductSummary(
-        article=product.wb_article,
+        id=product.id,
+        article=int(product.external_id) if product.marketplace == "wildberries" else None,
+        marketplace=product.marketplace,
+        external_id=product.external_id,
+        canonical_url=product.canonical_url,
         name=product.name,
         brand=product.brand,
         image_url=product.image_url,
@@ -58,9 +66,9 @@ async def get_product(
     )
 
 
-@router.get("/{article}/history", response_model=list[PricePointResp])
+@router.get("/{product_id}/history", response_model=list[PricePointResp])
 async def get_product_history(
-    article: int,
+    product_id: int,
     range_days: int = 90,
     user_id: int = CurrentUserId,
     session: AsyncSession = DBSession,
@@ -69,7 +77,7 @@ async def get_product_history(
     own = await session.scalar(
         select(Subscription).where(
             Subscription.user_id == user_id,
-            Subscription.product_id == article,
+            Subscription.product_id == product_id,
         )
     )
     if own is None:
@@ -79,7 +87,7 @@ async def get_product_history(
     stmt = (
         select(PriceHistory)
         .where(
-            PriceHistory.product_id == article,
+            PriceHistory.product_id == product_id,
             PriceHistory.observed_at >= since,
             # price=0 - шум от старой логики (когда товар исчезал, в историю писался ноль).
             # На графике такие точки выглядят как ложный скачок до нуля.

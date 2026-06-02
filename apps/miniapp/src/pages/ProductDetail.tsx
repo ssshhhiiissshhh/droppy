@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import { api, NOTIFY_OPTIONS, wildberriesProductUrl } from "@/api/client";
+import { api, marketplaceLabel, marketplaceProductUrl, NOTIFY_OPTIONS } from "@/api/client";
 import { PriceChart } from "@/components/PriceChart";
 import { PriceDeltaPill } from "@/components/PriceDeltaPill";
 import { formatRub, priceDelta } from "@/lib/format";
@@ -16,8 +16,8 @@ const RANGE_OPTIONS = [
 ] as const;
 
 export function ProductDetail() {
-  const { article } = useParams<{ article: string }>();
-  const numericArticle = Number(article);
+  const { productId } = useParams<{ productId: string }>();
+  const numericProductId = Number(productId);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -37,16 +37,16 @@ export function ProductDetail() {
   }, [rangeDays]);
 
   const historyQuery = useQuery({
-    queryKey: ["history", numericArticle, rangeDays],
-    queryFn: () => api.getProductHistory(numericArticle, rangeDays),
-    enabled: !Number.isNaN(numericArticle),
+    queryKey: ["history", numericProductId, rangeDays],
+    queryFn: () => api.getProductHistory(numericProductId, rangeDays),
+    enabled: !Number.isNaN(numericProductId),
   });
 
-  const sub = subsQuery.data?.find((s) => s.article === numericArticle);
+  const sub = subsQuery.data?.find((s) => s.id === numericProductId);
 
   const updateMutation = useMutation({
     mutationFn: (patch: { target_price?: number | null; notify_on?: string }) =>
-      api.updateSubscription(numericArticle, patch),
+      api.updateSubscription(numericProductId, patch),
     onSuccess: () => {
       hapticNotify("success");
       queryClient.invalidateQueries({ queryKey: ["subscriptions"] });
@@ -54,7 +54,7 @@ export function ProductDetail() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: () => api.deleteSubscription(numericArticle),
+    mutationFn: () => api.deleteSubscription(numericProductId),
     onSuccess: () => {
       hapticNotify("success");
       queryClient.invalidateQueries({ queryKey: ["subscriptions"] });
@@ -112,7 +112,7 @@ export function ProductDetail() {
         </button>
         <h2 className="justify-self-center text-base font-medium">Товар</h2>
         <a
-          href={wildberriesProductUrl(sub.article)}
+          href={marketplaceProductUrl(sub)}
           target="_blank"
           rel="noopener noreferrer"
           className="justify-self-end text-tg-link"
@@ -150,7 +150,7 @@ export function ProductDetail() {
       <div className="space-y-1">
         <div className="text-[15px] font-medium leading-tight">{sub.name}</div>
         <div className="text-[12px] text-tg-hint">
-          {sub.brand || "—"}
+          {marketplaceLabel(sub.marketplace)} · {sub.brand || "—"}
           {sub.last_in_stock === false && (
             <span className="ml-2 text-red-600">нет в наличии</span>
           )}
@@ -192,6 +192,7 @@ export function ProductDetail() {
           history={historyQuery.data ?? []}
           addedAtIso={sub.added_at}
           targetKopecks={sub.target_price}
+          marketplace={sub.marketplace}
         />
       </div>
 
@@ -275,13 +276,13 @@ export function ProductDetail() {
 
       {/* Кнопки действий */}
       <a
-        href={wildberriesProductUrl(sub.article)}
+        href={marketplaceProductUrl(sub)}
         target="_blank"
         rel="noopener noreferrer"
         onClick={() => hapticImpact()}
         className="block text-center bg-tg-button text-tg-button-text rounded-xl py-3 text-sm font-medium"
       >
-        Открыть на Wildberries
+        Открыть на {marketplaceLabel(sub.marketplace)}
       </a>
       <button
         onClick={() => {

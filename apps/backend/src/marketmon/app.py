@@ -76,9 +76,12 @@ async def main() -> None:
     await bot.set_my_commands(
         [
             BotCommand(command="list", description="Мои подписки"),
+            BotCommand(command="ozon", description="Проверки цен Ozon"),
             BotCommand(command="delete", description="Удалить товар"),
             BotCommand(command="privacy", description="Данные и правила"),
+            BotCommand(command="terms", description="Условия использования"),
             BotCommand(command="support", description="Поддержка"),
+            BotCommand(command="paysupport", description="Поддержка платежей"),
             BotCommand(command="delete_me", description="Удалить мои данные"),
             BotCommand(command="help", description="Что я умею"),
             BotCommand(command="start", description="Начать заново"),
@@ -116,7 +119,7 @@ async def main() -> None:
         "starting",
         env=settings.env,
         api_port=settings.api_port,
-        poll_interval=settings.wb_poll_interval_minutes,
+        daily_poll_hour_utc=settings.price_poll_hour_utc,
         bot_username=me.username,
     )
 

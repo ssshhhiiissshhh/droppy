@@ -41,10 +41,14 @@ export interface DashboardData {
   referrals_count: number;
   slot_limit: number;
   slot_used: number;
+  ozon_checks_balance: number;
 }
 
 export interface SubscriptionItem {
-  article: number;
+  id: number;
+  marketplace: "wildberries" | "ozon";
+  external_id: string;
+  canonical_url: string | null;
   name: string;
   brand: string | null;
   image_url: string | null;
@@ -64,8 +68,14 @@ export const NOTIFY_OPTIONS = [
   { value: "below_target", label: "цель" },
 ] as const;
 
-export function wildberriesProductUrl(article: number): string {
-  return `https://www.wildberries.ru/catalog/${article}/detail.aspx`;
+export function marketplaceProductUrl(sub: SubscriptionItem): string {
+  if (sub.canonical_url) return sub.canonical_url;
+  if (sub.marketplace === "ozon") return `https://www.ozon.ru/product/${sub.external_id}/`;
+  return `https://www.wildberries.ru/catalog/${sub.external_id}/detail.aspx`;
+}
+
+export function marketplaceLabel(marketplace: SubscriptionItem["marketplace"]): string {
+  return marketplace === "ozon" ? "Ozon" : "WB";
 }
 
 export interface PricePoint {
@@ -80,6 +90,7 @@ export interface MeData {
   notifications_enabled: boolean;
   notify_back_in_stock: boolean;
   default_notify_on: string;
+  ozon_checks_balance: number;
 }
 
 export const api = {
@@ -90,20 +101,20 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ article }),
     }),
-  deleteSubscription: (article: number) =>
-    request<void>(`/subscriptions/${article}`, { method: "DELETE" }),
+  deleteSubscription: (productId: number) =>
+    request<void>(`/subscriptions/${productId}`, { method: "DELETE" }),
   updateSubscription: (
-    article: number,
+    productId: number,
     patch: { target_price?: number | null; notify_on?: string; paused?: boolean },
   ) =>
-    request<SubscriptionItem>(`/subscriptions/${article}`, {
+    request<SubscriptionItem>(`/subscriptions/${productId}`, {
       method: "PATCH",
       body: JSON.stringify(patch),
     }),
-  getProductHistory: (article: number, rangeDays = 90) =>
-    request<PricePoint[]>(`/products/${article}/history?range_days=${rangeDays}`),
+  getProductHistory: (productId: number, rangeDays = 90) =>
+    request<PricePoint[]>(`/products/${productId}/history?range_days=${rangeDays}`),
   getMe: () => request<MeData>("/me"),
-  updateMe: (patch: Partial<Omit<MeData, "telegram_id" | "username">>) =>
+  updateMe: (patch: Partial<Omit<MeData, "telegram_id" | "username" | "ozon_checks_balance">>) =>
     request<MeData>("/me", { method: "PATCH", body: JSON.stringify(patch) }),
   deleteMe: () => request<void>("/me", { method: "DELETE" }),
 };

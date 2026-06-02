@@ -7,7 +7,8 @@ from dataclasses import dataclass
 class SubscriptionView:
     """Минимум данных о подписке для рендера в /list."""
 
-    article: int
+    product_id: int
+    marketplace: str
     name: str
     current_price: int | None  # копейки
     added_price: int  # копейки
@@ -39,7 +40,7 @@ def render_subscription_list(views: list[SubscriptionView]) -> str:
     if not views:
         return (
             "У тебя пока нет подписок.\n\n"
-            "Пришли ссылку на товар Wildberries — и я начну следить за ценой."
+            "Пришли ссылку на товар Wildberries или Ozon — и я начну следить за ценой."
         )
 
     lines = [f"📋 <b>Твои подписки ({len(views)})</b>", ""]
@@ -48,7 +49,7 @@ def render_subscription_list(views: list[SubscriptionView]) -> str:
         price = _fmt_price(v.current_price)
         stock = "" if v.in_stock else " <i>нет в наличии</i>"
         lines.append(f"{i}. <b>{name}</b>")
-        lines.append(f"   {price}{stock}")
+        lines.append(f"   [{v.marketplace.upper()}] {price}{stock}")
         delta = _delta_line(v)
         if delta:
             lines.append(f"   <i>{delta}</i>")

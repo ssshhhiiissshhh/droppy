@@ -23,7 +23,9 @@ async def session():
 
 
 async def _add_product(session, article=12345) -> Product:
-    p = Product(wb_article=article, name="Test", last_price=10000, last_in_stock=True)
+    p = Product(
+        id=article, external_id=str(article), name="Test", last_price=10000, last_in_stock=True
+    )
     session.add(p)
     await session.commit()
     return p
