@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, marketplaceLabel, marketplaceProductUrl, NOTIFY_OPTIONS } from "@/api/client";
 import { PriceChart } from "@/components/PriceChart";
 import { PriceDeltaPill } from "@/components/PriceDeltaPill";
+import { ProductImage } from "@/components/ProductImage";
 import { formatRub, priceDelta } from "@/lib/format";
 import { hapticImpact, hapticNotify } from "@/lib/telegram";
 
@@ -127,24 +128,13 @@ export function ProductDetail() {
       </div>
 
       {/* Фото */}
-      <div className="w-full aspect-[16/10] rounded-2xl overflow-hidden bg-tg-secondary-bg flex items-center justify-center">
-        {sub.image_url ? (
-          <img
-            src={sub.image_url}
-            alt=""
-            className="w-full h-full object-contain"
-            onError={(e) => {
-              (e.currentTarget as HTMLImageElement).style.display = "none";
-            }}
-          />
-        ) : (
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-12 h-12 text-tg-hint">
-            <rect x="3" y="5" width="18" height="14" rx="2" />
-            <circle cx="9" cy="11" r="1.5" />
-            <path d="M3 17l5-5 4 4 3-3 6 6" />
-          </svg>
-        )}
-      </div>
+      <ProductImage
+        marketplace={sub.marketplace}
+        imageUrl={sub.image_url}
+        alt={sub.name}
+        className="w-full aspect-[16/10] rounded-2xl"
+        imageClassName="object-contain"
+      />
 
       {/* Заголовок и цена */}
       <div className="space-y-1">
