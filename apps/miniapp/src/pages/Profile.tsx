@@ -3,9 +3,8 @@ import { useState } from "react";
 
 import { api } from "@/api/client";
 import { formatRub } from "@/lib/format";
+import { BOT_USERNAME } from "@/lib/config";
 import { getCurrentUser, hapticNotify } from "@/lib/telegram";
-
-const BOT_USERNAME = (import.meta.env.VITE_BOT_USERNAME ?? "droppy_poppy_bot") as string;
 
 export function Profile() {
   const dashQuery = useQuery({
