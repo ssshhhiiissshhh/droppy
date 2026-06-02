@@ -63,17 +63,19 @@ async def upsert_ozon_product(
     *,
     sku: str,
     canonical_url: str,
+    name_hint: str | None = None,
     price: int | None,
     in_stock: bool,
 ) -> Product:
     """Create or refresh an Ozon product using ImPrice's price-only response."""
     now = datetime.now(UTC)
+    name = normalize_ozon_name_hint(name_hint, sku)
     stmt = insert(Product).values(
         marketplace="ozon",
         external_id=sku,
         canonical_url=canonical_url,
         price_details={"source": "imprice", "price_kind": "final_green"},
-        name=f"Ozon товар {sku}",
+        name=name,
         brand=None,
         image_url=None,
         last_price=price,
@@ -85,6 +87,7 @@ async def upsert_ozon_product(
         set_={
             "canonical_url": stmt.excluded.canonical_url,
             "price_details": stmt.excluded.price_details,
+            "name": stmt.excluded.name if name_hint else Product.name,
             "last_price": func.coalesce(stmt.excluded.last_price, Product.last_price),
             "last_in_stock": in_stock,
             "last_checked_at": now,
@@ -92,6 +95,29 @@ async def upsert_ozon_product(
     ).returning(Product)
     result = await session.execute(stmt)
     return result.scalar_one()
+
+
+def normalize_ozon_name_hint(name_hint: str | None, sku: str) -> str:
+    """Keep share-sheet titles readable and bounded before storing them."""
+    normalized = " ".join((name_hint or "").split())
+    return normalized[:300] or f"Ozon товар {sku}"
+
+
+async def update_ozon_placeholder_name(
+    session: AsyncSession,
+    *,
+    product: Product,
+    name_hint: str | None,
+) -> bool:
+    """Upgrade an old SKU-only title when the user sends a richer Ozon URL."""
+    if product.marketplace != "ozon" or not product.name.startswith("Ozon товар "):
+        return False
+    name = normalize_ozon_name_hint(name_hint, product.external_id)
+    if name == product.name:
+        return False
+    product.name = name
+    await session.flush()
+    return True
 
 
 async def get_product(session: AsyncSession, product_id: int) -> Product | None:

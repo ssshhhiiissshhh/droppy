@@ -1,6 +1,7 @@
 """Добавление товара по ссылке/артикулу в тексте сообщения."""
 
 from dataclasses import replace
+from html import escape
 
 from aiogram import F, Router
 from aiogram.types import Message
@@ -11,10 +12,16 @@ from marketmon.bot.keyboards import product_added_keyboard
 from marketmon.db.models import Product, Subscription, User
 from marketmon.db.session import get_session
 from marketmon.marketplaces import (
+    extract_ozon_short_url,
     extract_product_ref_from_input,
     should_explain_unrecognized_product_input,
 )
-from marketmon.ozon import OzonClient, OzonUnavailableError
+from marketmon.ozon import (
+    OzonClient,
+    OzonShortLinkResolver,
+    OzonShortLinkUnavailableError,
+    OzonUnavailableError,
+)
 from marketmon.services import products as products_svc
 from marketmon.services import subscriptions as subs_svc
 from marketmon.services.analytics import EVENT_PRODUCT_ADD, track_event
@@ -32,6 +39,16 @@ router = Router(name="add_product")
 async def handle_text(message: Message) -> None:
     text = message.text or ""
     ref = extract_product_ref_from_input(text)
+    if not ref and extract_ozon_short_url(text):
+        try:
+            async with OzonShortLinkResolver() as resolver:
+                ref = await resolver.resolve(text)
+        except OzonShortLinkUnavailableError:
+            await message.reply(
+                "Не получилось открыть короткую ссылку Ozon. Попробуй прислать её ещё раз "
+                "или отправь полную ссылку на товар."
+            )
+            return
     if not ref:
         if should_explain_unrecognized_product_input(text):
             await message.reply(
@@ -47,8 +64,8 @@ async def handle_text(message: Message) -> None:
     )
 
     async with get_session() as session:
-        existing_product_id = await session.scalar(
-            select(Product.id).where(
+        existing_product = await session.scalar(
+            select(Product).where(
                 Product.marketplace == ref.marketplace,
                 Product.external_id == ref.external_id,
             )
@@ -56,12 +73,17 @@ async def handle_text(message: Message) -> None:
         existing_sub = (
             await session.get(
                 Subscription,
-                {"user_id": message.from_user.id, "product_id": existing_product_id},
+                {"user_id": message.from_user.id, "product_id": existing_product.id},
             )
-            if existing_product_id is not None
+            if existing_product is not None
             else None
         )
         if existing_sub:
+            await products_svc.update_ozon_placeholder_name(
+                session,
+                product=existing_product,
+                name_hint=ref.name_hint,
+            )
             await message.reply("Этот товар уже в отслеживании. Управлять им можно через /list.")
             return
 
@@ -132,6 +154,7 @@ async def handle_text(message: Message) -> None:
                 session,
                 sku=ref.external_id,
                 canonical_url=ref.canonical_url,
+                name_hint=ref.name_hint,
                 price=item.price,
                 in_stock=item.in_stock,
             )
@@ -169,7 +192,7 @@ async def handle_text(message: Message) -> None:
 
     price_str = f"{(price or 0) / 100:,.0f} ₽".replace(",", " ")
     await message.reply(
-        f"✅ Добавил <b>{product.name}</b>\n"
+        f"✅ Добавил <b>{escape(product.name)}</b>\n"
         f"Сейчас: <b>{price_str}</b>\n"
         f"Слежу — пришлю уведомление, когда цена упадёт.\n\n"
         f"Дальше можно открыть карточку в Droppy, посмотреть весь список или сразу удалить товар.",
