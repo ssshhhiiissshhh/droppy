@@ -87,3 +87,9 @@ def test_short_name_for_button() -> None:
     assert short_name_for_button("Короткое") == "Короткое"
     assert short_name_for_button("a" * 30, max_len=24).endswith("…")
     assert len(short_name_for_button("a" * 30, max_len=24)) == 24
+
+
+def test_subscription_name_is_html_escaped() -> None:
+    text = render_subscription_list([_view(name="<b>Unsafe & title</b>")])
+
+    assert "&lt;b&gt;Unsafe &amp; title&lt;/b&gt;" in text

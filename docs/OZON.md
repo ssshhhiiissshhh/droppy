@@ -31,8 +31,9 @@ SKU consumes one paid check.
 
 ImPrice provides the final green storefront price and product status. It does
 not currently provide title, image URL, brand or a separate Ozon Card price.
-Droppy therefore creates a placeholder title for Ozon products and starts price
-history from the first check.
+Droppy uses the title included in a mobile Ozon share message when available,
+falls back to the readable slug from the product URL, and starts price history
+from the first check.
 
 Seller API is not a substitute: it requires a seller account and does not solve
 monitoring arbitrary products selected by buyers.
@@ -44,8 +45,9 @@ monitoring arbitrary products selected by buyers.
   old links, subscriptions and price history.
 - Long Ozon product URLs are recognized. Bare numeric input remains WB for
   backwards compatibility.
-- Ozon short links (`ozon.ru/t/...`) are not resolved until a permitted
-  redirect-resolution method is available.
+- Ozon short links (`ozon.ru/t/...`) are resolved through one request to the
+  public share redirect endpoint. Droppy does not follow the redirect or fetch
+  the protected storefront page, and accepts only an Ozon product URL target.
 - The worker polls WB and Ozon once per day at `PRICE_POLL_HOUR_UTC`.
 - The worker polls Ozon only when `OZON_POLL_ENABLED=true`.
 

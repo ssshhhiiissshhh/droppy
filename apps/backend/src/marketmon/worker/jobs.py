@@ -1,6 +1,7 @@
 """Периодические задачи: опрос цен и рассылка уведомлений."""
 
 from datetime import UTC, datetime, timedelta
+from html import escape
 
 import structlog
 from aiogram import Bot
@@ -262,9 +263,9 @@ async def _send_alert(
     """Отправить уведомление + записать в alerts_log."""
     if alert_type == "price_drop":
         price_str = f"{triggered_price / 100:,.0f} ₽".replace(",", " ")
-        text = f"📉 <b>{product.name}</b>\nЦена упала до <b>{price_str}</b>"
+        text = f"📉 <b>{escape(product.name)}</b>\nЦена упала до <b>{price_str}</b>"
     elif alert_type == "back_in_stock":
-        text = f"✅ <b>{product.name}</b> снова в наличии"
+        text = f"✅ <b>{escape(product.name)}</b> снова в наличии"
     else:
         return
 

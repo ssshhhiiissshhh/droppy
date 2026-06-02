@@ -1,6 +1,7 @@
 """Рендер сообщений бота. Pure-функции, чтобы покрывать тестами без TG/БД."""
 
 from dataclasses import dataclass
+from html import escape
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,6 +47,7 @@ def render_subscription_list(views: list[SubscriptionView]) -> str:
     lines = [f"📋 <b>Твои подписки ({len(views)})</b>", ""]
     for i, v in enumerate(views, start=1):
         name = v.name if len(v.name) <= 60 else v.name[:57] + "…"
+        name = escape(name)
         price = _fmt_price(v.current_price)
         stock = "" if v.in_stock else " <i>нет в наличии</i>"
         lines.append(f"{i}. <b>{name}</b>")

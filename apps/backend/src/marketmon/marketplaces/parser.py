@@ -9,11 +9,15 @@ from marketmon.wb.parser import extract_article_from_input
 Marketplace = Literal["wildberries", "ozon"]
 
 _OZON_PRODUCT_URL_RE = re.compile(
-    r"https?://(?:www\.)?ozon\.ru/product/(?:[^/?#]*-)?(\d+)(?:[/?#]|$)",
+    r"https?://(?:www\.)?ozon\.ru/product/(?:(?P<slug>[^/?#]*)-)?(?P<sku>\d+)(?:[/?#]|$)",
     re.IGNORECASE,
 )
 _OZON_PRODUCT_URL_NO_SCHEME_RE = re.compile(
-    r"(?:^|\s)(?:www\.)?ozon\.ru/product/(?:[^/?#]*-)?(\d+)(?:[/?#]|$)",
+    r"(?:^|\s)(?:www\.)?ozon\.ru/product/(?:(?P<slug>[^/?#]*)-)?(?P<sku>\d+)(?:[/?#]|$)",
+    re.IGNORECASE,
+)
+_OZON_SHORT_URL_RE = re.compile(
+    r"https?://(?:www\.)?ozon\.ru/t/[A-Za-z0-9_-]+(?:[/?#][^\s]*)?",
     re.IGNORECASE,
 )
 _ONLY_DIGITS_AND_SEPARATORS_RE = re.compile(r"^[\d\s#№-]+$")
@@ -24,6 +28,34 @@ class ProductRef:
     marketplace: Marketplace
     external_id: str
     canonical_url: str
+    name_hint: str | None = None
+
+
+def _name_hint_before_url(text: str, url_start: int) -> str | None:
+    """Use the title line included by mobile marketplace share sheets."""
+    prefix = text[:url_start]
+    if "\n" not in prefix:
+        return None
+    title = prefix.rstrip().rsplit("\n", maxsplit=1)[-1].strip()
+    return title or None
+
+
+def _name_hint_from_slug(slug: str | None) -> str | None:
+    if not slug:
+        return None
+    name = " ".join(slug.split("-")).strip()
+    return name[:1].upper() + name[1:] if name else None
+
+
+def _ozon_ref_from_match(text: str, match: re.Match[str]) -> ProductRef:
+    external_id = match.group("sku")
+    return ProductRef(
+        marketplace="ozon",
+        external_id=external_id,
+        canonical_url=f"https://www.ozon.ru/product/{external_id}/",
+        name_hint=_name_hint_before_url(text, match.start())
+        or _name_hint_from_slug(match.group("slug")),
+    )
 
 
 def extract_product_ref_from_input(text: str) -> ProductRef | None:
@@ -37,12 +69,7 @@ def extract_product_ref_from_input(text: str) -> ProductRef | None:
 
     ozon_match = _OZON_PRODUCT_URL_RE.search(text) or _OZON_PRODUCT_URL_NO_SCHEME_RE.search(text)
     if ozon_match:
-        external_id = ozon_match.group(1)
-        return ProductRef(
-            marketplace="ozon",
-            external_id=external_id,
-            canonical_url=f"https://www.ozon.ru/product/{external_id}/",
-        )
+        return _ozon_ref_from_match(text, ozon_match)
 
     article = extract_article_from_input(text)
     if article is None:
@@ -52,6 +79,22 @@ def extract_product_ref_from_input(text: str) -> ProductRef | None:
         external_id=str(article),
         canonical_url=f"https://www.wildberries.ru/catalog/{article}/detail.aspx",
     )
+
+
+def extract_ozon_short_url(text: str) -> str | None:
+    """Return a recognized Ozon share URL. Resolution deliberately stays async."""
+    if not text:
+        return None
+    match = _OZON_SHORT_URL_RE.search(text)
+    return match.group(0) if match else None
+
+
+def extract_name_hint_before_url(text: str, url: str) -> str | None:
+    """Extract the product title emitted by the mobile share sheet."""
+    url_start = text.find(url)
+    if url_start < 0:
+        return None
+    return _name_hint_before_url(text, url_start)
 
 
 def should_explain_unrecognized_product_input(text: str) -> bool:
