@@ -40,6 +40,11 @@ services:
       ENV: prod
       SENTRY_DSN: ${SENTRY_DSN:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      IMPRICE_CABINET_ID: ${IMPRICE_CABINET_ID:-}
+      IMPRICE_API_KEY: ${IMPRICE_API_KEY:-}
+      OZON_POLL_ENABLED: ${OZON_POLL_ENABLED:-false}
+      OZON_BATCH_SIZE: ${OZON_BATCH_SIZE:-20}
+      PRICE_POLL_HOUR_UTC: ${PRICE_POLL_HOUR_UTC:-3}
     depends_on:
       postgres:
         condition: service_healthy
