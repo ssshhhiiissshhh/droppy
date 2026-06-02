@@ -26,7 +26,11 @@ async def session():
 async def test_last_price_preserved_when_card_price_none(session) -> None:
     """Условная логика из poll_prices_job: if card.price is not None: ..."""
     article = 12345
-    session.add(Product(wb_article=article, name="t", last_price=10000, last_in_stock=True))
+    session.add(
+        Product(
+            id=article, external_id=str(article), name="t", last_price=10000, last_in_stock=True
+        )
+    )
     await session.commit()
 
     # Эмулируем приход карточки без цены (товар исчез)
@@ -50,7 +54,11 @@ async def test_last_price_preserved_when_card_price_none(session) -> None:
 async def test_last_price_updated_when_card_has_price(session) -> None:
     """Когда цена есть — нормально обновляем."""
     article = 12345
-    session.add(Product(wb_article=article, name="t", last_price=10000, last_in_stock=True))
+    session.add(
+        Product(
+            id=article, external_id=str(article), name="t", last_price=10000, last_in_stock=True
+        )
+    )
     await session.commit()
 
     card_price = 9500

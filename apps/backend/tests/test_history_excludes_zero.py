@@ -26,7 +26,11 @@ async def session():
 async def test_zero_price_filtered_from_history_query(session) -> None:
     """Проверяем сам SQL where: price > 0 отсекает нули."""
     article = 12345
-    session.add(Product(wb_article=article, name="t", last_price=10000, last_in_stock=True))
+    session.add(
+        Product(
+            id=article, external_id=str(article), name="t", last_price=10000, last_in_stock=True
+        )
+    )
     now = datetime.now(UTC)
     session.add_all(
         [

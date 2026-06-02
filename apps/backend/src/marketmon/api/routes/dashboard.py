@@ -19,6 +19,7 @@ class DashboardResponse(BaseModel):
     referrals_count: int
     slot_limit: int
     slot_used: int
+    ozon_checks_balance: int
 
 
 @router.get("", response_model=DashboardResponse)
@@ -28,6 +29,13 @@ async def get_dashboard(
 ) -> DashboardResponse:
     """Свод метрик для главного экрана mini app."""
     from marketmon.config import settings
+
+    user = await session.get(User, user_id)
+    if user is None:
+        # Mini App can be opened directly before the user sends /start to the bot.
+        user = User(telegram_id=user_id)
+        session.add(user)
+        await session.flush()
 
     await track_event(
         session,
@@ -48,7 +56,7 @@ async def get_dashboard(
     # Сколько сэкономлено: сумма (added_price - last_price), где last_price < added_price
     saved_query = (
         select(func.coalesce(func.sum(Subscription.added_price - Product.last_price), 0))
-        .join(Product, Product.wb_article == Subscription.product_id)
+        .join(Product, Product.id == Subscription.product_id)
         .where(
             Subscription.user_id == user_id,
             Product.last_price.is_not(None),
@@ -66,7 +74,8 @@ async def get_dashboard(
     )
 
     # Слоты: ручной бонус + бонус за каждого пришедшего друга.
-    bonus = await session.scalar(select(User.slot_bonus).where(User.telegram_id == user_id)) or 0
+    bonus = user.slot_bonus
+    ozon_checks_balance = user.ozon_checks_balance
     referral_bonus = int(referrals) * SLOT_BONUS_PER_REFERRAL
     limit = settings.free_tier_slots + int(bonus) + referral_bonus
 
@@ -76,4 +85,5 @@ async def get_dashboard(
         referrals_count=int(referrals),
         slot_limit=int(limit),
         slot_used=int(tracked),
+        ozon_checks_balance=int(ozon_checks_balance),
     )

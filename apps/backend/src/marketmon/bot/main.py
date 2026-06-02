@@ -5,7 +5,7 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.enums import ParseMode
 
-from marketmon.bot.handlers import account, add_product, fallback, list_products, start
+from marketmon.bot.handlers import account, add_product, fallback, list_products, payments, start
 from marketmon.bot.handlers import help as help_handler
 from marketmon.config import settings
 
@@ -27,6 +27,7 @@ def create_dispatcher() -> Dispatcher:
     dp.include_router(start.router)
     dp.include_router(help_handler.router)
     dp.include_router(account.router)
+    dp.include_router(payments.router)
     dp.include_router(list_products.router)
     dp.include_router(add_product.router)
     # Fallback регистрируем последним: ловит то, что не подобрали другие роутеры

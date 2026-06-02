@@ -32,6 +32,7 @@ export function Profile() {
   )}&text=${encodeURIComponent(
     "Поставил себе Droppy — следит за ценами на Wildberries и пишет когда упало. Залетай:",
   )}`;
+  const ozonShopUrl = `https://t.me/${BOT_USERNAME}?start=ozon`;
 
   const initials = (user?.first_name || user?.username || "?")
     .slice(0, 2)
@@ -70,6 +71,11 @@ export function Profile() {
           label="бонусных слотов"
           value={`+${Math.max(dash.slot_limit - 20, 0)}`}
         />
+        <StatCard
+          label="проверок Ozon"
+          value={String(dash.ozon_checks_balance)}
+          className="col-span-2"
+        />
       </div>
 
       {/* Прогресс слотов */}
@@ -100,8 +106,25 @@ export function Profile() {
           )}
         </button>
         <div className="text-[11px] text-tg-hint">
-          За каждого друга — +5 слотов в твой лимит.
+          За каждого друга — +5 слотов. После его первого добавленного товара начислим ещё
+          {" "}+30 проверок Ozon.
         </div>
+      </div>
+
+      <div className="rounded-2xl bg-tg-secondary-bg p-3 flex flex-col gap-2">
+        <div className="text-sm font-medium">Проверки цен Ozon</div>
+        <div className="text-[11px] text-tg-hint">
+          При добавлении товара списывается одна проверка. Затем активный товар проверяется
+          раз в сутки. Товар на паузе баланс не расходует.
+        </div>
+        <a
+          href={ozonShopUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="block text-center bg-tg-button text-tg-button-text rounded-xl py-2.5 text-sm font-medium"
+        >
+          Купить проверки за Stars
+        </a>
       </div>
 
       {/* Share */}
@@ -117,9 +140,17 @@ export function Profile() {
   );
 }
 
-function StatCard({ label, value }: { label: string; value: string }) {
+function StatCard({
+  label,
+  value,
+  className = "",
+}: {
+  label: string;
+  value: string;
+  className?: string;
+}) {
   return (
-    <div className="bg-tg-secondary-bg rounded-xl p-3 text-center">
+    <div className={`bg-tg-secondary-bg rounded-xl p-3 text-center ${className}`}>
       <div className="text-lg font-medium">{value}</div>
       <div className="text-[10px] text-tg-hint mt-0.5">{label}</div>
     </div>

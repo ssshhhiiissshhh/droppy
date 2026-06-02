@@ -31,7 +31,7 @@ def _build_keyboard(views: list[SubscriptionView]) -> InlineKeyboardMarkup | Non
             [
                 InlineKeyboardButton(
                     text=f"❌ {i}. {short_name_for_button(v.name)}",
-                    callback_data=f"{DELETE_CALLBACK_PREFIX}{v.article}",
+                    callback_data=f"{DELETE_CALLBACK_PREFIX}{v.product_id}",
                 )
             ]
         )
@@ -43,7 +43,8 @@ async def _load_views(telegram_id: int) -> list[SubscriptionView]:
         pairs = await subs_svc.list_user_subscriptions(session, telegram_id)
     return [
         SubscriptionView(
-            article=p.wb_article,
+            product_id=p.id,
+            marketplace=p.marketplace,
             name=p.name,
             current_price=p.last_price,
             added_price=s.added_price,

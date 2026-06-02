@@ -39,19 +39,19 @@ async def list_user_subscriptions(
     """Все подписки пользователя вместе с товарами. Сортировка: свежие сверху."""
     result = await session.execute(
         select(Subscription, Product)
-        .join(Product, Subscription.product_id == Product.wb_article)
+        .join(Product, Subscription.product_id == Product.id)
         .where(Subscription.user_id == telegram_id)
         .order_by(Subscription.added_at.desc())
     )
     return [(sub, prod) for sub, prod in result.all()]
 
 
-async def delete_subscription(session: AsyncSession, telegram_id: int, article: int) -> bool:
+async def delete_subscription(session: AsyncSession, telegram_id: int, product_id: int) -> bool:
     """Удалить подписку. Возвращает True если что-то удалили."""
     result = await session.execute(
         delete(Subscription).where(
             Subscription.user_id == telegram_id,
-            Subscription.product_id == article,
+            Subscription.product_id == product_id,
         )
     )
     return (result.rowcount or 0) > 0

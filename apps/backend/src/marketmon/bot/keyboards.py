@@ -6,6 +6,7 @@ from marketmon.config import settings
 
 DELETE_CALLBACK_PREFIX = "del:"
 SHOW_LIST_CALLBACK = "list"
+OZON_SHOP_CALLBACK = "ozon_shop"
 
 
 def miniapp_button(text: str = "Открыть Droppy") -> InlineKeyboardMarkup | None:
@@ -37,10 +38,11 @@ def main_menu_keyboard() -> InlineKeyboardMarkup:
             ]
         )
     rows.append([InlineKeyboardButton(text="Мои товары", callback_data=SHOW_LIST_CALLBACK)])
+    rows.append([InlineKeyboardButton(text="Проверки Ozon", callback_data=OZON_SHOP_CALLBACK)])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def product_added_keyboard(article: int) -> InlineKeyboardMarkup:
+def product_added_keyboard(product_id: int) -> InlineKeyboardMarkup:
     """Действия после успешного добавления товара."""
     rows: list[list[InlineKeyboardButton]] = []
     if settings.miniapp_url:
@@ -48,7 +50,7 @@ def product_added_keyboard(article: int) -> InlineKeyboardMarkup:
             [
                 InlineKeyboardButton(
                     text="Открыть карточку в Droppy",
-                    web_app=WebAppInfo(url=_miniapp_url(f"/products/{article}")),
+                    web_app=WebAppInfo(url=_miniapp_url(f"/products/{product_id}")),
                 )
             ]
         )
@@ -57,7 +59,7 @@ def product_added_keyboard(article: int) -> InlineKeyboardMarkup:
             InlineKeyboardButton(text="Мои товары", callback_data=SHOW_LIST_CALLBACK),
             InlineKeyboardButton(
                 text="Удалить",
-                callback_data=f"{DELETE_CALLBACK_PREFIX}{article}",
+                callback_data=f"{DELETE_CALLBACK_PREFIX}{product_id}",
             ),
         ]
     )

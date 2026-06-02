@@ -25,7 +25,8 @@ async def test_delete_me_endpoint_removes_current_user_data(session) -> None:
         [
             User(telegram_id=user_id, username="dev"),
             Product(
-                wb_article=article,
+                id=article,
+                external_id=str(article),
                 name="Test product",
                 last_price=10000,
                 last_in_stock=True,

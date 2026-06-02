@@ -40,7 +40,9 @@ async def test_referral_slots_are_used_by_add_limit(session) -> None:
     session.add(User(telegram_id=2002, username="friend", referred_by=inviter_id))
     for i in range(25):
         article = 900000 + i
-        session.add(Product(wb_article=article, name=f"Product {i}", last_price=10000))
+        session.add(
+            Product(id=article, external_id=str(article), name=f"Product {i}", last_price=10000)
+        )
         session.add(Subscription(user_id=inviter_id, product_id=article, added_price=10000))
     await session.commit()
 

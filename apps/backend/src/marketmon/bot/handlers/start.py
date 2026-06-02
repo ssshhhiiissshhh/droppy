@@ -15,10 +15,11 @@ router = Router(name="start")
 
 
 WELCOME_TEXT = (
-    "👋 Привет! Я Droppy — слежу за ценами на Wildberries.\n\n"
-    "Пришли WB-ссылку на товар или чистый артикул — буду уведомлять, когда цена упадёт.\n\n"
+    "👋 Привет! Я Droppy — слежу за ценами на Wildberries и Ozon.\n\n"
+    "Пришли ссылку на товар. Для Wildberries также подойдёт чистый артикул.\n\n"
     "Команды:\n"
     "• /list — твои подписки\n"
+    "• /ozon — баланс и пакеты проверок Ozon\n"
     "• /delete 123456 — удалить товар\n"
     "• /privacy — данные и правила\n"
     "• /support — поддержка\n"
@@ -28,6 +29,12 @@ WELCOME_TEXT = (
 
 @router.message(CommandStart(deep_link=True))
 async def cmd_start_with_param(message: Message, command: CommandObject) -> None:
+    if command.args == "ozon":
+        from marketmon.bot.handlers.payments import send_ozon_shop
+
+        await send_ozon_shop(message)
+        return
+
     parsed = parse_start_param(command.args)
     referrer_id = parsed["referrer_id"]
 

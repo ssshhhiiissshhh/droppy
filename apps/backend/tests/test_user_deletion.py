@@ -34,7 +34,8 @@ async def test_delete_user_account_removes_personal_data_but_keeps_product(sessi
             User(telegram_id=user_id, username="owner"),
             User(telegram_id=referred_id, username="friend", referred_by=user_id),
             Product(
-                wb_article=article,
+                id=article,
+                external_id=str(article),
                 name="Test product",
                 last_price=10000,
                 last_in_stock=True,

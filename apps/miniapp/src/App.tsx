@@ -13,7 +13,7 @@ export default function App() {
         <Route path="/" element={<ProductList />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/settings" element={<Settings />} />
-        <Route path="/products/:article" element={<ProductDetail />} />
+        <Route path="/products/:productId" element={<ProductDetail />} />
       </Route>
     </Routes>
   );

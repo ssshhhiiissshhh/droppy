@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 
-import type { SubscriptionItem } from "@/api/client";
+import { marketplaceLabel, type SubscriptionItem } from "@/api/client";
 import { formatRub, priceDelta } from "@/lib/format";
 
 import { PriceDeltaPill } from "./PriceDeltaPill";
@@ -14,7 +14,7 @@ export function ProductCard({ sub }: Props) {
 
   return (
     <Link
-      to={`/products/${sub.article}`}
+      to={`/products/${sub.id}`}
       className="flex gap-3 p-2.5 rounded-2xl bg-tg-bg border border-tg-secondary-bg active:opacity-70 transition"
     >
       <div className="w-14 h-14 rounded-xl overflow-hidden bg-tg-secondary-bg flex-shrink-0 flex items-center justify-center">
@@ -38,7 +38,12 @@ export function ProductCard({ sub }: Props) {
       </div>
 
       <div className="flex-1 min-w-0 flex flex-col justify-center">
-        <div className="text-[13px] font-medium leading-tight line-clamp-2">{sub.name}</div>
+        <div className="flex items-start gap-1.5">
+          <span className="mt-0.5 rounded bg-tg-secondary-bg px-1 py-0.5 text-[9px] text-tg-hint">
+            {marketplaceLabel(sub.marketplace)}
+          </span>
+          <div className="text-[13px] font-medium leading-tight line-clamp-2">{sub.name}</div>
+        </div>
         <div className="flex items-baseline gap-2 mt-1">
           <span className="text-[15px] font-medium">{formatRub(sub.last_price)}</span>
           <PriceDeltaPill delta={delta} />
