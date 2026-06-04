@@ -9,7 +9,9 @@ cd "$INFRA_DIR"
 curl -fsS "$APP_URL/health" >/dev/null
 curl -fsS -o /dev/null "$APP_URL/"
 
-docker compose ps --format json | grep -q '"State":"running"'
+for service in postgres backend worker miniapp caddy; do
+  docker compose ps --services --filter status=running | grep -qx "$service"
+done
 docker compose exec -T postgres pg_isready -U droppy >/dev/null
 
 echo "health_ok url=$APP_URL"

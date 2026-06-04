@@ -4,6 +4,7 @@ import asyncio
 import json
 from dataclasses import dataclass
 from typing import Any
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -11,6 +12,7 @@ import httpx
 import structlog
 
 from marketmon.config import settings
+from marketmon.outbound import wb_outbound_gate
 
 logger = structlog.get_logger(__name__)
 
@@ -168,13 +170,29 @@ class WBClient:
             "nm": ";".join(str(a) for a in articles),
         }
         url = f"{CARD_DETAIL_URL}?{urlencode(params)}"
-        try:
-            # WB currently blocks httpx from some datacenter networks with 403,
-            # while the same request through Python's standard HTTP client works.
-            payload = await asyncio.to_thread(self._fetch_json_with_urllib, url)
-        except (OSError, ValueError) as exc:
-            logger.warning("wb_cards_failed", count=len(articles), error=str(exc))
-            raise WBUnavailableError("Wildberries card API is unavailable") from exc
+        payload = None
+        for attempt in range(settings.wb_transient_retries + 1):
+            await wb_outbound_gate.wait(min_interval_seconds=settings.wb_request_delay_seconds)
+            try:
+                # WB currently blocks httpx from some datacenter networks with 403,
+                # while the same request through Python's standard HTTP client works.
+                payload = await asyncio.to_thread(self._fetch_json_with_urllib, url)
+                break
+            except HTTPError as exc:
+                if (
+                    exc.code in {429, 500, 502, 503, 504}
+                    and attempt < settings.wb_transient_retries
+                ):
+                    await asyncio.sleep(2**attempt)
+                    continue
+                logger.warning("wb_cards_failed", count=len(articles), status=exc.code)
+                raise WBUnavailableError("Wildberries card API is unavailable") from exc
+            except (OSError, ValueError) as exc:
+                logger.warning("wb_cards_failed", count=len(articles), error=str(exc))
+                raise WBUnavailableError("Wildberries card API is unavailable") from exc
+
+        if payload is None:
+            raise WBUnavailableError("Wildberries card API is unavailable")
 
         # v4 кладёт products в корень, у v1/v2 раньше было payload["data"]["products"].
         # На всякий случай поддерживаем оба варианта, если WB снова поменяют формат.
@@ -195,6 +213,7 @@ class WBClient:
         ]
         for url in urls:
             try:
+                await wb_outbound_gate.wait(min_interval_seconds=settings.wb_request_delay_seconds)
                 response = await self._client.get(url)
                 if response.status_code == 404:
                     continue
@@ -217,6 +236,7 @@ class WBClient:
         vol, part, primary_basket = _basket_for_article(article)
         # Кандидаты: основной угаданный, потом ±1, ±2, ..., ±5
         offsets = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5]
+        await wb_outbound_gate.wait(min_interval_seconds=settings.wb_request_delay_seconds)
         for offset in offsets:
             basket = primary_basket + offset
             if basket < 1 or basket > 110:

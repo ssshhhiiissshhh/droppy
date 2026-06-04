@@ -97,6 +97,14 @@ CORS_ORIGINS=https://app.droppy.ru
 Workflow запускается при изменениях в `apps/backend`, `apps/miniapp`, `infra` или
 самом deploy workflow. Landing выкатывается отдельно через Vercel.
 
+В production backend разделён на два контейнера:
+
+- `backend` — FastAPI + Telegram bot polling, без scheduler;
+- `worker` — APScheduler price polling и отправка price alerts.
+
+Если API отвечает, но цены не обновляются, смотри `docker compose logs -f worker`.
+Если бот или Mini App API не отвечают, смотри `docker compose logs -f backend`.
+
 Для первоначальной настройки установи серверный скрипт:
 
 ```bash

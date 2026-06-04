@@ -47,12 +47,17 @@ class Settings(BaseSettings):
     price_poll_hour_utc: int = 3
     wb_batch_size: int = 100
     wb_request_delay_seconds: float = 2.5
+    wb_transient_retries: int = 2
+    run_scheduler_in_backend: bool = True
+    worker_heartbeat_seconds: int = 3600
 
     # Ozon via ImPrice. Polling is opt-in because every SKU consumes a paid check.
     imprice_cabinet_id: str | None = None
     imprice_api_key: SecretStr | None = None
     ozon_poll_enabled: bool = False
     ozon_batch_size: int = 20
+    ozon_request_delay_seconds: float = 0.5
+    ozon_transient_retries: int = 2
     imprice_result_poll_attempts: int = 10
     imprice_result_poll_delay_seconds: float = 1.0
 

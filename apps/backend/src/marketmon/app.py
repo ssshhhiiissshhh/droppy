@@ -127,7 +127,7 @@ async def main() -> None:
     dispatcher = create_dispatcher()
     dispatcher.update.outer_middleware(LogUpdatesMiddleware())
 
-    scheduler = create_scheduler(bot)
+    scheduler = create_scheduler(bot) if settings.run_scheduler_in_backend else None
     api = create_app()
 
     api_config = uvicorn.Config(
@@ -145,16 +145,19 @@ async def main() -> None:
         api_port=settings.api_port,
         daily_poll_hour_utc=settings.price_poll_hour_utc,
         bot_username=me.username,
+        scheduler_enabled=settings.run_scheduler_in_backend,
     )
 
-    scheduler.start()
+    if scheduler is not None:
+        scheduler.start()
     try:
         await asyncio.gather(
             dispatcher.start_polling(bot, handle_signals=False),
             api_server.serve(),
         )
     finally:
-        scheduler.shutdown(wait=False)
+        if scheduler is not None:
+            scheduler.shutdown(wait=False)
         await bot.session.close()
 
 
