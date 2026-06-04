@@ -7,4 +7,4 @@ After=docker.service
 Type=oneshot
 Environment=DROPPY_INFRA_DIR=/opt/droppy/infra
 Environment=DROPPY_BACKUP_DIR=/backups/droppy
-ExecStart=/bin/sh /opt/droppy/infra/scripts/backup-postgres.sh
+ExecStart=/usr/bin/bash /opt/droppy/infra/scripts/backup-postgres.sh
