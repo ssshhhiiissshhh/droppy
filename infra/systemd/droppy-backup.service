@@ -1,0 +1,10 @@
+[Unit]
+Description=Droppy PostgreSQL backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+Environment=DROPPY_INFRA_DIR=/opt/droppy/infra
+Environment=DROPPY_BACKUP_DIR=/backups/droppy
+ExecStart=/bin/sh /opt/droppy/infra/scripts/backup-postgres.sh

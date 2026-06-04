@@ -1,0 +1,10 @@
+[Unit]
+Description=Run Droppy PostgreSQL backup daily
+
+[Timer]
+OnCalendar=*-*-* 03:20:00
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -149,6 +149,8 @@ jobs:
             -e API_DOMAIN=example.com \
             caddy:2-alpine \
             caddy validate --config /etc/caddy/Caddyfile
+      - name: Validate systemd units
+        run: systemd-analyze verify infra/systemd/*.service infra/systemd/*.timer
 
   deploy:
     if: github.event_name != 'pull_request'
