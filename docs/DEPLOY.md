@@ -97,6 +97,14 @@ CORS_ORIGINS=https://app.droppy.ru
 Workflow запускается при изменениях в `apps/backend`, `apps/miniapp`, `infra` или
 самом deploy workflow. Landing выкатывается отдельно через Vercel.
 
+В production backend разделён на два контейнера:
+
+- `backend` — FastAPI + Telegram bot polling, без scheduler;
+- `worker` — APScheduler price polling и отправка price alerts.
+
+Если API отвечает, но цены не обновляются, смотри `docker compose logs -f worker`.
+Если бот или Mini App API не отвечают, смотри `docker compose logs -f backend`.
+
 Для первоначальной настройки установи серверный скрипт:
 
 ```bash
@@ -173,11 +181,52 @@ install -m 0755 /opt/droppy/infra/scripts/healthcheck.sh /usr/local/bin/droppy-h
 UFW должен оставлять открытыми только `22/tcp`, `80/tcp`, `443/tcp`.
 Для внешнего мониторинга подключить UptimeRobot/Better Stack к `/health`.
 
+Для более полного server-side мониторинга установи:
+
+```bash
+install -m 0755 /opt/droppy/infra/scripts/monitor-production.sh /usr/local/bin/droppy-monitor
+/usr/local/bin/droppy-monitor
+```
+
+Скрипт проверяет HTTP, все production containers, Postgres, свежесть последнего
+бэкапа и заполнение диска. Его удобно вызывать из cron/Better Stack heartbeat:
+
+```bash
+*/5 * * * * /usr/local/bin/droppy-monitor >/var/log/droppy-monitor.log 2>&1
+```
+
+Минимальный authenticated load smoke для API:
+
+```bash
+cd /opt/droppy/apps/backend
+DROPPY_LOAD_BASE_URL=https://186-246-28-195.nip.io \
+DROPPY_LOAD_BOT_TOKEN="$BOT_TOKEN" \
+DROPPY_LOAD_USER_ID=999001 \
+DROPPY_LOAD_REQUESTS=50 \
+DROPPY_LOAD_CONCURRENCY=10 \
+uv run python scripts/api_load_smoke.py
+```
+
+Для регулярного мониторинга используй отдельный тестовый Telegram ID, чтобы не
+смешивать smoke-запросы с обычным пользователем.
+
 ## Восстановление БД из бэкапа
 
 ```bash
 gunzip -c /backups/droppy-2026-05-25.sql.gz | docker exec -i droppy-postgres psql -U droppy droppy
 ```
+
+## Проверка восстановления бэкапа
+
+Периодически проверяй, что последний бэкап реально восстанавливается в чистый
+Postgres. Скрипт поднимает временный контейнер и не трогает production volume:
+
+```bash
+install -m 0755 /opt/droppy/infra/scripts/restore-drill.sh /usr/local/bin/droppy-restore-drill
+/usr/local/bin/droppy-restore-drill
+```
+
+Ожидаемый результат: `restore_drill_ok backup=/backups/droppy/droppy-....sql.gz`.
 
 ## Откат деплоя
 

@@ -8,6 +8,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from marketmon.api.deps import CurrentUserId, DBSession
+from marketmon.api.rate_limit import enforce_user_rate_limit
+from marketmon.config import settings
 from marketmon.db.models import PriceHistory, Product, Subscription
 
 router = APIRouter(prefix="/products", tags=["products"])
@@ -73,6 +75,13 @@ async def get_product_history(
     user_id: int = CurrentUserId,
     session: AsyncSession = DBSession,
 ) -> list[PricePointResp]:
+    await enforce_user_rate_limit(
+        user_id=user_id,
+        action="product_history",
+        limit=settings.api_product_history_rate_limit,
+        window_seconds=settings.api_product_history_rate_window_seconds,
+    )
+
     # Проверка прав: юзер должен отслеживать товар
     own = await session.scalar(
         select(Subscription).where(
@@ -83,7 +92,8 @@ async def get_product_history(
     if own is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Product not tracked by user")
 
-    since = datetime.now(UTC) - timedelta(days=max(1, range_days))
+    bounded_range_days = min(max(1, range_days), 365)
+    since = datetime.now(UTC) - timedelta(days=bounded_range_days)
     stmt = (
         select(PriceHistory)
         .where(

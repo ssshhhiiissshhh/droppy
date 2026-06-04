@@ -22,6 +22,22 @@ jobs:
     runs-on: ubuntu-latest
     env:
       BOT_TOKEN: ci-stub-token
+      DATABASE_URL: postgresql+asyncpg://droppy:droppy@127.0.0.1:5432/droppy
+      ENV: prod
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: droppy
+          POSTGRES_PASSWORD: droppy
+          POSTGRES_DB: droppy
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U droppy"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     defaults:
       run:
         working-directory: apps/backend
@@ -33,12 +49,56 @@ jobs:
           enable-cache: true
       - name: Install deps
         run: uv sync --all-groups
+      - name: Dependency audit
+        run: |
+          uv export --all-groups --format requirements-txt --no-hashes --output-file "$RUNNER_TEMP/backend-requirements.txt"
+          # Temporary exceptions: aiogram 3.28.2 constrains aiohttp to <3.14, while
+          # these CVEs are fixed in aiohttp 3.14.0. Remove once aiogram supports it.
+          uvx pip-audit -r "$RUNNER_TEMP/backend-requirements.txt" --skip-editable \
+            --ignore-vuln CVE-2026-34993 \
+            --ignore-vuln CVE-2026-47265
       - name: Ruff check
         run: uv run ruff check .
       - name: Ruff format
         run: uv run ruff format --check .
       - name: Pytest
         run: uv run pytest -v
+      - name: Alembic migration smoke
+        run: uv run alembic upgrade head
+      - name: Authenticated API smoke
+        run: |
+          uv run uvicorn marketmon.api.main:create_app --factory --host 127.0.0.1 --port 8000 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8000/health >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          init_data="$(uv run python - <<'PY'
+          import hashlib
+          import hmac
+          import json
+          import time
+          from urllib.parse import urlencode
+
+          bot_token = "ci-stub-token"
+          payload = {
+              "auth_date": str(int(time.time())),
+              "user": json.dumps({"id": 12345, "first_name": "CI"}, separators=(",", ":")),
+          }
+          data_check_string = "\n".join(f"{key}={value}" for key, value in sorted(payload.items()))
+          secret_key = hmac.new(b"WebAppData", bot_token.encode(), hashlib.sha256).digest()
+          payload["hash"] = hmac.new(secret_key, data_check_string.encode(), hashlib.sha256).hexdigest()
+          print(urlencode(payload))
+          PY
+          )"
+
+          curl -fsS -H "Authorization: tma $init_data" http://127.0.0.1:8000/api/v1/me \
+            | python -c 'import json,sys; assert json.load(sys.stdin)["telegram_id"] == 12345'
 
   verify-miniapp:
     runs-on: ubuntu-latest
@@ -54,10 +114,16 @@ jobs:
           cache-dependency-path: apps/miniapp/package-lock.json
       - name: Install deps
         run: npm ci --no-audit --no-fund
+      - name: Dependency audit
+        run: npm audit --audit-level=high
       - name: Typecheck
         run: npm run typecheck
       - name: Build
         run: npm run build
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+      - name: Mini App smoke
+        run: npm run smoke
 
   deploy:
     needs: [verify-backend, verify-miniapp]

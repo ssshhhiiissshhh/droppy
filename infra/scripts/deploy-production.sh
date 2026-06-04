@@ -35,5 +35,6 @@ done
 
 docker compose ps
 docker compose logs --tail=120 backend
+docker compose logs --tail=120 worker
 echo "deploy_failed reason=healthcheck_timeout" >&2
 exit 1

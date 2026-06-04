@@ -9,6 +9,8 @@ from sqlalchemy import select
 
 from marketmon.bot.handlers.start import _ensure_user
 from marketmon.bot.keyboards import product_added_keyboard
+from marketmon.bot.rate_limit import allow_bot_action, maybe_reply_rate_limited
+from marketmon.config import settings
 from marketmon.db.models import Product, Subscription, User
 from marketmon.db.session import get_session
 from marketmon.marketplaces import (
@@ -37,6 +39,19 @@ router = Router(name="add_product")
 
 @router.message(F.text)
 async def handle_text(message: Message) -> None:
+    if message.from_user is None:
+        return
+
+    user_id = message.from_user.id
+    if not await allow_bot_action(
+        user_id=user_id,
+        action="add_product_text",
+        limit=settings.bot_add_product_rate_limit,
+        window_seconds=settings.bot_add_product_rate_window_seconds,
+    ):
+        await maybe_reply_rate_limited(message)
+        return
+
     text = message.text or ""
     ref = extract_product_ref_from_input(text)
     if not ref and extract_ozon_short_url(text):
@@ -58,7 +73,7 @@ async def handle_text(message: Message) -> None:
         return
     # Регистрируем юзера, если ещё не было /start
     await _ensure_user(
-        telegram_id=message.from_user.id,
+        telegram_id=user_id,
         username=message.from_user.username,
         referred_by=None,
     )
@@ -73,7 +88,7 @@ async def handle_text(message: Message) -> None:
         existing_sub = (
             await session.get(
                 Subscription,
-                {"user_id": message.from_user.id, "product_id": existing_product.id},
+                {"user_id": user_id, "product_id": existing_product.id},
             )
             if existing_product is not None
             else None
@@ -87,8 +102,8 @@ async def handle_text(message: Message) -> None:
             await message.reply("Этот товар уже в отслеживании. Управлять им можно через /list.")
             return
 
-        if not await subs_svc.can_add_more(session, message.from_user.id):
-            limit = await subs_svc.get_user_slot_limit(session, message.from_user.id)
+        if not await subs_svc.can_add_more(session, user_id):
+            limit = await subs_svc.get_user_slot_limit(session, user_id)
             await message.reply(
                 f"⚠️ Достигнут лимит ({limit} товаров). "
                 f"Удали что-нибудь или пригласи друга — за каждого +5 слотов."
@@ -128,7 +143,7 @@ async def handle_text(message: Message) -> None:
             price = card.price
             in_stock = card.in_stock
         else:
-            if not await has_ozon_checks(session, message.from_user.id):
+            if not await has_ozon_checks(session, user_id):
                 await message.reply(
                     "Закончились проверки цен Ozon. Открой /ozon, чтобы пополнить баланс."
                 )
@@ -145,7 +160,7 @@ async def handle_text(message: Message) -> None:
             if item is None or item.price is None:
                 await message.reply("Не получилось получить цену товара на Ozon.")
                 return
-            if not await consume_ozon_check(session, message.from_user.id):
+            if not await consume_ozon_check(session, user_id):
                 await message.reply(
                     "Закончились проверки цен Ozon. Открой /ozon, чтобы пополнить баланс."
                 )
@@ -162,7 +177,7 @@ async def handle_text(message: Message) -> None:
             in_stock = item.in_stock
 
         # Берём дефолтный режим уведомлений из настроек юзера (any_drop если не задано)
-        user_row = await session.get(User, message.from_user.id)
+        user_row = await session.get(User, user_id)
         default_notify = user_row.default_notify_on if user_row else "any_drop"
         await products_svc.insert_current_price_snapshot(
             session,
@@ -173,19 +188,19 @@ async def handle_text(message: Message) -> None:
 
         # Создаём подписку с дефолтным правилом из настроек юзера
         sub = Subscription(
-            user_id=message.from_user.id,
+            user_id=user_id,
             product_id=product.id,
             added_price=price or 0,
             notify_on=default_notify,
         )
         session.add(sub)
         await session.flush()
-        await activate_referral_bonus(session, message.from_user.id)
+        await activate_referral_bonus(session, user_id)
         await track_event(
             session,
             event_name=EVENT_PRODUCT_ADD,
             source="bot",
-            user_id=message.from_user.id,
+            user_id=user_id,
             product_id=product.id,
             metadata={"price": sub.added_price},
         )

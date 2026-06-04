@@ -9,6 +9,7 @@ import httpx
 import structlog
 
 from marketmon.config import settings
+from marketmon.outbound import ozon_outbound_gate
 
 logger = structlog.get_logger(__name__)
 
@@ -68,27 +69,71 @@ class OzonClient:
             "CabinetID": self._cabinet_id,
             "API-Key": self._api_key,
         }
-        try:
-            response = await self._client.post(
-                IMPRICE_JOBS_URL,
-                headers=headers,
-                json={"marketplace": "ozon", "skus": skus},
-            )
-            response.raise_for_status()
-            job_id = str(response.json()["job_id"])
-        except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
-            logger.warning("imprice_job_create_failed", count=len(skus), error=str(exc))
-            raise OzonUnavailableError("ImPrice job creation failed") from exc
+        job_id: str | None = None
+        for attempt in range(settings.ozon_transient_retries + 1):
+            try:
+                await ozon_outbound_gate.wait(
+                    min_interval_seconds=settings.ozon_request_delay_seconds
+                )
+                response = await self._client.post(
+                    IMPRICE_JOBS_URL,
+                    headers=headers,
+                    json={"marketplace": "ozon", "skus": skus},
+                )
+                response.raise_for_status()
+                job_id = str(response.json()["job_id"])
+                break
+            except httpx.HTTPStatusError as exc:
+                if (
+                    exc.response.status_code in {429, 500, 502, 503, 504}
+                    and attempt < settings.ozon_transient_retries
+                ):
+                    await asyncio.sleep(2**attempt)
+                    continue
+                logger.warning(
+                    "imprice_job_create_failed",
+                    count=len(skus),
+                    status=exc.response.status_code,
+                )
+                raise OzonUnavailableError("ImPrice job creation failed") from exc
+            except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
+                logger.warning("imprice_job_create_failed", count=len(skus), error=str(exc))
+                raise OzonUnavailableError("ImPrice job creation failed") from exc
+
+        if job_id is None:
+            raise OzonUnavailableError("ImPrice job creation failed")
 
         result_url = f"{IMPRICE_JOBS_URL}/{job_id}"
         for _ in range(settings.imprice_result_poll_attempts):
-            try:
-                response = await self._client.get(result_url, headers=headers)
-                response.raise_for_status()
-                payload = response.json()
-            except (httpx.HTTPError, ValueError) as exc:
-                logger.warning("imprice_job_read_failed", job_id=job_id, error=str(exc))
-                raise OzonUnavailableError("ImPrice job result failed") from exc
+            payload = None
+            for attempt in range(settings.ozon_transient_retries + 1):
+                try:
+                    await ozon_outbound_gate.wait(
+                        min_interval_seconds=settings.ozon_request_delay_seconds
+                    )
+                    response = await self._client.get(result_url, headers=headers)
+                    response.raise_for_status()
+                    payload = response.json()
+                    break
+                except httpx.HTTPStatusError as exc:
+                    if (
+                        exc.response.status_code in {429, 500, 502, 503, 504}
+                        and attempt < settings.ozon_transient_retries
+                    ):
+                        await asyncio.sleep(2**attempt)
+                        continue
+                    logger.warning(
+                        "imprice_job_read_failed",
+                        job_id=job_id,
+                        status=exc.response.status_code,
+                    )
+                    raise OzonUnavailableError("ImPrice job result failed") from exc
+                except (httpx.HTTPError, ValueError) as exc:
+                    logger.warning("imprice_job_read_failed", job_id=job_id, error=str(exc))
+                    raise OzonUnavailableError("ImPrice job result failed") from exc
+
+            if payload is None:
+                raise OzonUnavailableError("ImPrice job result failed")
 
             status = payload.get("status")
             if status == "completed":

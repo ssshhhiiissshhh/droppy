@@ -47,17 +47,33 @@ class Settings(BaseSettings):
     price_poll_hour_utc: int = 3
     wb_batch_size: int = 100
     wb_request_delay_seconds: float = 2.5
+    wb_transient_retries: int = 2
+    run_scheduler_in_backend: bool = True
+    worker_heartbeat_seconds: int = 3600
 
     # Ozon via ImPrice. Polling is opt-in because every SKU consumes a paid check.
     imprice_cabinet_id: str | None = None
     imprice_api_key: SecretStr | None = None
     ozon_poll_enabled: bool = False
     ozon_batch_size: int = 20
+    ozon_request_delay_seconds: float = 0.5
+    ozon_transient_retries: int = 2
     imprice_result_poll_attempts: int = 10
     imprice_result_poll_delay_seconds: float = 1.0
 
     # Бизнес-логика
     free_tier_slots: int = 20
+
+    # Abuse protection. These are per process in the current single-backend deployment.
+    api_add_subscription_rate_limit: int = 6
+    api_add_subscription_rate_window_seconds: int = 60
+    api_product_history_rate_limit: int = 120
+    api_product_history_rate_window_seconds: int = 60
+    bot_add_product_rate_limit: int = 5
+    bot_add_product_rate_window_seconds: int = 60
+    bot_fallback_reply_rate_limit: int = 10
+    bot_fallback_reply_rate_window_seconds: int = 60
+    bot_rate_notice_window_seconds: int = 60
 
     # Observability
     sentry_dsn: str | None = None
