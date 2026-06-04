@@ -20,7 +20,7 @@ git pull --ff-only origin main
 
 cd "$INFRA_DIR"
 docker compose up -d --build
-docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+docker compose up -d --force-recreate --no-deps caddy
 
 attempt=1
 while [ "$attempt" -le 30 ]; do
