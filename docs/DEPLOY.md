@@ -181,6 +181,35 @@ install -m 0755 /opt/droppy/infra/scripts/healthcheck.sh /usr/local/bin/droppy-h
 UFW должен оставлять открытыми только `22/tcp`, `80/tcp`, `443/tcp`.
 Для внешнего мониторинга подключить UptimeRobot/Better Stack к `/health`.
 
+Для более полного server-side мониторинга установи:
+
+```bash
+install -m 0755 /opt/droppy/infra/scripts/monitor-production.sh /usr/local/bin/droppy-monitor
+/usr/local/bin/droppy-monitor
+```
+
+Скрипт проверяет HTTP, все production containers, Postgres, свежесть последнего
+бэкапа и заполнение диска. Его удобно вызывать из cron/Better Stack heartbeat:
+
+```bash
+*/5 * * * * /usr/local/bin/droppy-monitor >/var/log/droppy-monitor.log 2>&1
+```
+
+Минимальный authenticated load smoke для API:
+
+```bash
+cd /opt/droppy/apps/backend
+DROPPY_LOAD_BASE_URL=https://186-246-28-195.nip.io \
+DROPPY_LOAD_BOT_TOKEN="$BOT_TOKEN" \
+DROPPY_LOAD_USER_ID=999001 \
+DROPPY_LOAD_REQUESTS=50 \
+DROPPY_LOAD_CONCURRENCY=10 \
+uv run python scripts/api_load_smoke.py
+```
+
+Для регулярного мониторинга используй отдельный тестовый Telegram ID, чтобы не
+смешивать smoke-запросы с обычным пользователем.
+
 ## Восстановление БД из бэкапа
 
 ```bash
