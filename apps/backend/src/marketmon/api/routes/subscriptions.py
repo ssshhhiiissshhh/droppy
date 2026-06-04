@@ -8,6 +8,8 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from marketmon.api.deps import CurrentUserId, DBSession
+from marketmon.api.rate_limit import enforce_user_rate_limit
+from marketmon.config import settings
 from marketmon.db.models import Product, Subscription, User
 from marketmon.ozon import OzonClient, OzonUnavailableError
 from marketmon.services import products as products_svc
@@ -114,6 +116,13 @@ async def add_subscription(
     user_id: int = CurrentUserId,
     session: AsyncSession = DBSession,
 ) -> SubscriptionItem:
+    await enforce_user_rate_limit(
+        user_id=user_id,
+        action="add_subscription",
+        limit=settings.api_add_subscription_rate_limit,
+        window_seconds=settings.api_add_subscription_rate_window_seconds,
+    )
+
     if not await subs_svc.can_add_more(session, user_id):
         limit = await subs_svc.get_user_slot_limit(session, user_id)
         raise HTTPException(status.HTTP_403_FORBIDDEN, f"Slot limit reached ({limit})")

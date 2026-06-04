@@ -59,6 +59,17 @@ class Settings(BaseSettings):
     # Бизнес-логика
     free_tier_slots: int = 20
 
+    # Abuse protection. These are per process in the current single-backend deployment.
+    api_add_subscription_rate_limit: int = 6
+    api_add_subscription_rate_window_seconds: int = 60
+    api_product_history_rate_limit: int = 120
+    api_product_history_rate_window_seconds: int = 60
+    bot_add_product_rate_limit: int = 5
+    bot_add_product_rate_window_seconds: int = 60
+    bot_fallback_reply_rate_limit: int = 10
+    bot_fallback_reply_rate_window_seconds: int = 60
+    bot_rate_notice_window_seconds: int = 60
+
     # Observability
     sentry_dsn: str | None = None
     env: Literal["dev", "prod"] = "dev"

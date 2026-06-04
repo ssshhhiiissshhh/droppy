@@ -179,6 +179,18 @@ UFW должен оставлять открытыми только `22/tcp`, `8
 gunzip -c /backups/droppy-2026-05-25.sql.gz | docker exec -i droppy-postgres psql -U droppy droppy
 ```
 
+## Проверка восстановления бэкапа
+
+Периодически проверяй, что последний бэкап реально восстанавливается в чистый
+Postgres. Скрипт поднимает временный контейнер и не трогает production volume:
+
+```bash
+install -m 0755 /opt/droppy/infra/scripts/restore-drill.sh /usr/local/bin/droppy-restore-drill
+/usr/local/bin/droppy-restore-drill
+```
+
+Ожидаемый результат: `restore_drill_ok backup=/backups/droppy/droppy-....sql.gz`.
+
 ## Откат деплоя
 
 ```bash

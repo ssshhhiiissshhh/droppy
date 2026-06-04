@@ -1,6 +1,7 @@
 """Main entrypoint: запускает бота, API и шедулер в одном asyncio loop."""
 
 import asyncio
+from typing import Any
 
 import sentry_sdk
 import structlog
@@ -23,6 +24,25 @@ from marketmon.logging import setup_logging
 from marketmon.worker.runner import create_scheduler
 
 log = structlog.get_logger("app")
+SENSITIVE_EVENT_KEYS = {"authorization", "cookie", "set-cookie", "bot_token", "initdata", "token"}
+
+
+def scrub_sentry_event(event: dict[str, Any], _hint: dict[str, Any]) -> dict[str, Any]:
+    request = event.get("request")
+    if isinstance(request, dict):
+        headers = request.get("headers")
+        if isinstance(headers, dict):
+            for key in list(headers):
+                if key.lower() in SENSITIVE_EVENT_KEYS:
+                    headers[key] = "[Filtered]"
+
+    extra = event.get("extra")
+    if isinstance(extra, dict):
+        for key in list(extra):
+            if key.lower() in SENSITIVE_EVENT_KEYS:
+                extra[key] = "[Filtered]"
+
+    return event
 
 
 class LogUpdatesMiddleware(BaseMiddleware):
@@ -31,13 +51,13 @@ class LogUpdatesMiddleware(BaseMiddleware):
     async def __call__(self, handler, event: TelegramObject, data: dict):
         if isinstance(event, Update):
             kind = "message" if event.message else event.event_type
-            text = event.message.text if event.message else None
-            from_user = (
-                event.message.from_user.username
-                if event.message and event.message.from_user
-                else None
+            text = event.message.text if event.message and event.message.text else None
+            log.info(
+                "tg_update",
+                kind=kind,
+                has_text=text is not None,
+                text_length=len(text) if text else 0,
             )
-            log.info("tg_update", kind=kind, from_user=from_user, text=text)
         return await handler(event, data)
 
 
@@ -45,7 +65,11 @@ async def main() -> None:
     setup_logging()
 
     if settings.sentry_dsn:
-        sentry_sdk.init(dsn=settings.sentry_dsn, environment=settings.env)
+        sentry_sdk.init(
+            dsn=settings.sentry_dsn,
+            environment=settings.env,
+            before_send=scrub_sentry_event,
+        )
         log.info("sentry_initialized")
 
     bot = create_bot()

@@ -7,6 +7,9 @@
 from aiogram import F, Router
 from aiogram.types import Message
 
+from marketmon.bot.rate_limit import allow_bot_action
+from marketmon.config import settings
+
 router = Router(name="fallback")
 
 
@@ -20,8 +23,22 @@ MEDIA_REPLY = (
 )
 
 
+async def _can_reply(message: Message) -> bool:
+    from_user = getattr(message, "from_user", None)
+    if from_user is None:
+        return True
+    return await allow_bot_action(
+        user_id=from_user.id,
+        action="fallback_reply",
+        limit=settings.bot_fallback_reply_rate_limit,
+        window_seconds=settings.bot_fallback_reply_rate_window_seconds,
+    )
+
+
 @router.message(F.voice | F.video_note)
 async def handle_voice(message: Message) -> None:
+    if not await _can_reply(message):
+        return
     await message.reply(VOICE_REPLY)
 
 
@@ -38,6 +55,8 @@ async def handle_voice(message: Message) -> None:
     | F.dice
 )
 async def handle_media(message: Message) -> None:
+    if not await _can_reply(message):
+        return
     await message.reply(MEDIA_REPLY)
 
 
@@ -45,4 +64,6 @@ async def handle_media(message: Message) -> None:
 # Без фильтра — ловит всё, поэтому регистрируем последним.
 @router.message()
 async def handle_unknown(message: Message) -> None:
+    if not await _can_reply(message):
+        return
     await message.reply(MEDIA_REPLY)
