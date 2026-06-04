@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - "apps/backend/**"
+      - ".github/workflows/backend.yml"
 
 jobs:
   test:
