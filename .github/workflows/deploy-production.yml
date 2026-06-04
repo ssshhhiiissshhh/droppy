@@ -8,6 +8,12 @@ on:
       - "apps/miniapp/**"
       - "infra/**"
       - ".github/workflows/deploy-production.yml"
+  pull_request:
+    paths:
+      - "apps/backend/**"
+      - "apps/miniapp/**"
+      - "infra/**"
+      - ".github/workflows/deploy-production.yml"
   workflow_dispatch:
 
 permissions:
@@ -126,6 +132,7 @@ jobs:
         run: npm run smoke
 
   deploy:
+    if: github.event_name != 'pull_request'
     needs: [verify-backend, verify-miniapp]
     runs-on: ubuntu-latest
     timeout-minutes: 20

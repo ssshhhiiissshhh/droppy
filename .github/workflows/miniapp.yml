@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - "apps/miniapp/**"
+      - ".github/workflows/miniapp.yml"
 
 jobs:
   build:
@@ -21,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: "22"
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npm audit --audit-level=high
       - run: npm run typecheck
       - run: npm run build
