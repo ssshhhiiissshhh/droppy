@@ -5,24 +5,42 @@
 {$API_DOMAIN} {
     encode gzip zstd
 
-    request_body {
-        max_size 128KB
-    }
-
-    handle /api/* {
-        reverse_proxy backend:8000 {
-            header_up X-Real-IP {remote_host}
-            header_up X-Forwarded-For {remote_host}
+    route {
+        request_body {
+            max_size 128KB
         }
-    }
 
-    @backend_health path /health /live /ready
-    handle @backend_health {
-        reverse_proxy backend:8000
-    }
+        handle /api/* {
+            reverse_proxy backend:8000 {
+                header_up X-Real-IP {remote_host}
+                header_up X-Forwarded-For {remote_host}
+                header_down -Server
+            }
+        }
 
-    handle {
-        reverse_proxy miniapp:80
+        handle /health {
+            reverse_proxy backend:8000 {
+                header_down -Server
+            }
+        }
+
+        handle /live {
+            reverse_proxy backend:8000 {
+                header_down -Server
+            }
+        }
+
+        handle /ready {
+            reverse_proxy backend:8000 {
+                header_down -Server
+            }
+        }
+
+        handle {
+            reverse_proxy miniapp:80 {
+                header_down -Server
+            }
+        }
     }
 
     # Базовые security-заголовки
