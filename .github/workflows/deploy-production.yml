@@ -184,3 +184,33 @@ jobs:
             -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=yes \
             "$DROPPY_DEPLOY_USER@$DROPPY_DEPLOY_HOST"
+
+      - name: Verify deployed perimeter
+        run: |
+          set -euo pipefail
+
+          base="https://186-246-28-195.nip.io"
+          curl -fsS "$base/health" | grep -F '"database":"ok"'
+          curl -fsS "$base/ready" | grep -F '"database":"ok"'
+          curl -fsS "$base/live" | grep -F '"status":"ok"'
+
+          headers="$RUNNER_TEMP/droppy-headers.txt"
+          curl -fsSI "$base/" -o "$headers"
+          grep -qi '^Strict-Transport-Security:' "$headers"
+          grep -qi '^Permissions-Policy:' "$headers"
+          if grep -qi '^Server:' "$headers"; then
+            cat "$headers"
+            exit 1
+          fi
+
+          large_body="$RUNNER_TEMP/droppy-large-body.txt"
+          large_response="$RUNNER_TEMP/droppy-large-body-response.txt"
+          python3 -c 'print("x" * 200000)' > "$large_body"
+          status="$(
+            curl -sS -o "$large_response" -w '%{http_code}' \
+              -X POST \
+              -H 'Content-Type: application/json' \
+              --data-binary @"$large_body" \
+              "$base/api/v1/subscriptions"
+          )"
+          test "$status" = "413"
