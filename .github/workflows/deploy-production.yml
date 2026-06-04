@@ -131,9 +131,28 @@ jobs:
       - name: Mini App smoke
         run: npm run smoke
 
+  verify-infra:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Validate Docker Compose
+        env:
+          API_DOMAIN: example.com
+          BOT_TOKEN: ci-stub-token
+          CORS_ORIGINS: https://example.com
+          POSTGRES_PASSWORD: ci-stub-password
+        run: docker compose -f infra/docker-compose.yml config --quiet
+      - name: Validate Caddyfile
+        run: |
+          docker run --rm \
+            -v "$PWD/infra/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            -e API_DOMAIN=example.com \
+            caddy:2-alpine \
+            caddy validate --config /etc/caddy/Caddyfile
+
   deploy:
     if: github.event_name != 'pull_request'
-    needs: [verify-backend, verify-miniapp]
+    needs: [verify-backend, verify-miniapp, verify-infra]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
