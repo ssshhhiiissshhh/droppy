@@ -199,6 +199,20 @@ systemctl status droppy-monitor.timer --no-pager
 journalctl -u droppy-monitor.service -n 100 --no-pager
 ```
 
+Для Telegram-алертов создай root-only env file:
+
+```bash
+cat >/etc/droppy-monitor.env <<'EOF'
+DROPPY_MONITOR_ALERT_BOT_TOKEN=123456:telegram-bot-token
+DROPPY_MONITOR_ALERT_CHAT_ID=123456789
+EOF
+chmod 600 /etc/droppy-monitor.env
+systemctl restart droppy-monitor.service
+```
+
+Monitor отправляет первый alert по новой причине сбоя, не спамит повторы того
+же сбоя и отправляет recovery-сообщение после восстановления.
+
 Минимальный authenticated load smoke для API:
 
 ```bash

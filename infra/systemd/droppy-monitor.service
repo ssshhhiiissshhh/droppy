@@ -8,4 +8,6 @@ Type=oneshot
 Environment=DROPPY_INFRA_DIR=/opt/droppy/infra
 Environment=DROPPY_APP_URL=https://186-246-28-195.nip.io
 Environment=DROPPY_BACKUP_DIR=/backups/droppy
-ExecStart=/bin/sh /opt/droppy/infra/scripts/monitor-production.sh
+Environment=DROPPY_MONITOR_ALERT_STATE_FILE=/var/lib/droppy-monitor/state
+EnvironmentFile=-/etc/droppy-monitor.env
+ExecStart=/usr/bin/bash /opt/droppy/infra/scripts/monitor-production.sh
