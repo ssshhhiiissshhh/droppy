@@ -141,12 +141,12 @@ docker compose up -d --build
 ## Бэкап Postgres (минимум)
 
 ```bash
-install -m 0755 /opt/droppy/infra/scripts/backup-postgres.sh /usr/local/bin/droppy-backup
-cat >/etc/cron.daily/droppy-backup <<'EOF'
-#!/bin/sh
-exec /usr/local/bin/droppy-backup
-EOF
-chmod +x /etc/cron.daily/droppy-backup
+install -m 0644 /opt/droppy/infra/systemd/droppy-backup.service /etc/systemd/system/droppy-backup.service
+install -m 0644 /opt/droppy/infra/systemd/droppy-backup.timer /etc/systemd/system/droppy-backup.timer
+systemctl daemon-reload
+systemctl enable --now droppy-backup.timer
+systemctl start droppy-backup.service
+systemctl status droppy-backup.timer --no-pager
 ```
 
 Скрипт пишет gzip-бэкап в `/backups/droppy`, проверяет архив через `gzip -t`
@@ -184,15 +184,19 @@ UFW должен оставлять открытыми только `22/tcp`, `8
 Для более полного server-side мониторинга установи:
 
 ```bash
-install -m 0755 /opt/droppy/infra/scripts/monitor-production.sh /usr/local/bin/droppy-monitor
-/usr/local/bin/droppy-monitor
+install -m 0644 /opt/droppy/infra/systemd/droppy-monitor.service /etc/systemd/system/droppy-monitor.service
+install -m 0644 /opt/droppy/infra/systemd/droppy-monitor.timer /etc/systemd/system/droppy-monitor.timer
+systemctl daemon-reload
+systemctl enable --now droppy-monitor.timer
+systemctl start droppy-monitor.service
+systemctl status droppy-monitor.timer --no-pager
 ```
 
 Скрипт проверяет HTTP, все production containers, Postgres, свежесть последнего
-бэкапа и заполнение диска. Его удобно вызывать из cron/Better Stack heartbeat:
+бэкапа и заполнение диска. Таймер запускает его каждые 5 минут. Смотреть логи:
 
 ```bash
-*/5 * * * * /usr/local/bin/droppy-monitor >/var/log/droppy-monitor.log 2>&1
+journalctl -u droppy-monitor.service -n 100 --no-pager
 ```
 
 Минимальный authenticated load smoke для API:
