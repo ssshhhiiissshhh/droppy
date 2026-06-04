@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env bash
 set -eu
 
 BACKUP_DIR="${DROPPY_BACKUP_DIR:-/backups/droppy}"

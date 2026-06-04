@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env bash
 set -eu
 
 APP_URL="${DROPPY_APP_URL:-https://186-246-28-195.nip.io}"

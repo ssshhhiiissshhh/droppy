@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env bash
 set -eu
 
 APP_URL="${DROPPY_APP_URL:-https://186-246-28-195.nip.io}"
@@ -24,7 +24,7 @@ docker compose up -d --force-recreate --no-deps caddy
 
 attempt=1
 while [ "$attempt" -le 30 ]; do
-    if DROPPY_APP_URL="$APP_URL" DROPPY_INFRA_DIR="$INFRA_DIR" "$INFRA_DIR/scripts/healthcheck.sh"; then
+    if DROPPY_APP_URL="$APP_URL" DROPPY_INFRA_DIR="$INFRA_DIR" bash "$INFRA_DIR/scripts/healthcheck.sh"; then
         echo "deploy_ok commit=$(git -C "$REPO_DIR" rev-parse --short HEAD)"
         exit 0
     fi
