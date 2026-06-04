@@ -5,6 +5,10 @@
 {$API_DOMAIN} {
     encode gzip zstd
 
+    request_body {
+        max_size 128KB
+    }
+
     handle /api/* {
         reverse_proxy backend:8000 {
             header_up X-Real-IP {remote_host}
@@ -12,7 +16,8 @@
         }
     }
 
-    handle /health {
+    @backend_health path /health /live /ready
+    handle @backend_health {
         reverse_proxy backend:8000
     }
 
@@ -22,8 +27,11 @@
 
     # Базовые security-заголовки
     header {
+        -Server
         Strict-Transport-Security "max-age=31536000; includeSubDomains"
         X-Content-Type-Options nosniff
         Referrer-Policy strict-origin-when-cross-origin
+        Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+        X-Permitted-Cross-Domain-Policies none
     }
 }
