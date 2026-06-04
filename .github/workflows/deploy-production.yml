@@ -49,6 +49,14 @@ jobs:
           enable-cache: true
       - name: Install deps
         run: uv sync --all-groups
+      - name: Dependency audit
+        run: |
+          uv export --all-groups --format requirements-txt --no-hashes --output-file "$RUNNER_TEMP/backend-requirements.txt"
+          # Temporary exceptions: aiogram 3.28.2 constrains aiohttp to <3.14, while
+          # these CVEs are fixed in aiohttp 3.14.0. Remove once aiogram supports it.
+          uvx pip-audit -r "$RUNNER_TEMP/backend-requirements.txt" --skip-editable \
+            --ignore-vuln CVE-2026-34993 \
+            --ignore-vuln CVE-2026-47265
       - name: Ruff check
         run: uv run ruff check .
       - name: Ruff format
@@ -106,6 +114,8 @@ jobs:
           cache-dependency-path: apps/miniapp/package-lock.json
       - name: Install deps
         run: npm ci --no-audit --no-fund
+      - name: Dependency audit
+        run: npm audit --audit-level=high
       - name: Typecheck
         run: npm run typecheck
       - name: Build
