@@ -20,6 +20,7 @@ git pull --ff-only origin main
 
 cd "$INFRA_DIR"
 docker compose up -d --build
+docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
 
 attempt=1
 while [ "$attempt" -le 30 ]; do
