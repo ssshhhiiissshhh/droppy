@@ -11,8 +11,8 @@ export function Layout() {
   const hideTabs = location.pathname.startsWith("/products/");
 
   return (
-    <div className="flex flex-col min-h-screen bg-tg-bg text-tg-text">
-      <main className="flex-1 overflow-y-auto">
+    <div className="flex h-screen h-dvh flex-col overflow-hidden bg-tg-bg text-tg-text">
+      <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <Outlet />
       </main>
       {!hideTabs && <BottomTabs />}
