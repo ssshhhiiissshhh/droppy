@@ -5,13 +5,14 @@ from html import escape
 
 import structlog
 from aiogram import Bot
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from marketmon.bot.keyboards import product_card_keyboard
 from marketmon.config import settings
 from marketmon.db.models import AlertLog, PriceHistory, Product, Subscription, User
 from marketmon.db.session import get_session
 from marketmon.ozon import OzonClient, OzonUnavailableError
+from marketmon.services import products as products_svc
 from marketmon.services.notifications import (
     AlertDecision,
     evaluate_price_change,
@@ -21,6 +22,91 @@ from marketmon.services.ozon_checks import consume_ozon_checks_for_product
 from marketmon.wb import WBClient, WBUnavailableError
 
 logger = structlog.get_logger(__name__)
+
+
+def _wb_product_hydration_needs(product: Product, history_count: int) -> tuple[bool, bool]:
+    """Whether a WB product still needs image verification and full history loading."""
+    details = product.price_details or {}
+    needs_image = product.image_url is None or details.get("wb_image_verified") is False
+    needs_history = details.get("wb_history_hydrated") is False or (
+        product.image_url is None
+        and details.get("wb_history_hydrated") is not True
+        and history_count <= 1
+    )
+    return needs_image, needs_history
+
+
+async def _select_wb_hydration_candidates() -> list[tuple[int, int, bool, bool]]:
+    """Pick a small batch of WB products missing image/history enrichment."""
+    history_counts = (
+        select(
+            PriceHistory.product_id,
+            func.count(PriceHistory.observed_at).label("history_count"),
+        )
+        .group_by(PriceHistory.product_id)
+        .subquery()
+    )
+    overfetch_limit = max(settings.wb_hydration_batch_size * 20, settings.wb_hydration_batch_size)
+    async with get_session() as session:
+        rows = (
+            await session.execute(
+                select(
+                    Product,
+                    func.coalesce(history_counts.c.history_count, 0),
+                )
+                .outerjoin(history_counts, history_counts.c.product_id == Product.id)
+                .where(Product.marketplace == "wildberries")
+                .order_by(Product.created_at.desc())
+                .limit(overfetch_limit)
+            )
+        ).all()
+
+    candidates: list[tuple[int, int, bool, bool]] = []
+    for product, history_count in rows:
+        needs_image, needs_history = _wb_product_hydration_needs(product, int(history_count or 0))
+        if not needs_image and not needs_history:
+            continue
+        candidates.append((product.id, int(product.external_id), needs_image, needs_history))
+        if len(candidates) >= settings.wb_hydration_batch_size:
+            break
+    return candidates
+
+
+async def hydrate_wb_products_job() -> None:
+    """Backfill images and full WB price history for products added through fast paths."""
+    candidates = await _select_wb_hydration_candidates()
+    if not candidates:
+        logger.debug("wb_hydration_no_candidates")
+        return
+
+    logger.info("wb_hydration_started", count=len(candidates))
+    try:
+        async with WBClient() as wb:
+            for product_id, article, needs_image, needs_history in candidates:
+                image_url = await wb.find_image_url(article) if needs_image else None
+                history = await wb.fetch_price_history(article) if needs_history else []
+                async with get_session() as session:
+                    product = await session.get(Product, product_id)
+                    if product is None:
+                        continue
+                    details = dict(product.price_details or {})
+                    if needs_image and image_url:
+                        product.image_url = image_url
+                    elif needs_image and details.get("wb_image_verified") is False:
+                        product.image_url = None
+                    if needs_history and history:
+                        await products_svc.bulk_insert_history(session, product.id, history)
+
+                    if needs_image:
+                        details["wb_image_verified"] = True
+                    if needs_history:
+                        details["wb_history_hydrated"] = True
+                    product.price_details = details
+    except WBUnavailableError as exc:
+        logger.warning("wb_hydration_unavailable", error=str(exc))
+        return
+
+    logger.info("wb_hydration_done", count=len(candidates))
 
 
 async def _has_history_point_within(
