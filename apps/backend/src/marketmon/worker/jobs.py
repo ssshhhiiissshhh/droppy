@@ -13,6 +13,7 @@ from marketmon.db.models import AlertLog, PriceHistory, Product, Subscription, U
 from marketmon.db.session import get_session
 from marketmon.ozon import OzonClient, OzonUnavailableError
 from marketmon.services.notifications import (
+    AlertDecision,
     evaluate_price_change,
     evaluate_stock_return,
 )
@@ -55,6 +56,26 @@ def _price_delta_line(current_price: int, added_price: int) -> str:
     if diff < 0:
         return f"От цены добавления: дешевле на <b>{abs_diff_str} (−{pct}%)</b>"
     return f"От цены добавления: дороже на <b>{abs_diff_str} (+{pct}%)</b>"
+
+
+def _apply_pending_price_alert_state(sub: Subscription, decision: AlertDecision) -> None:
+    if decision.next_max_price_since_alert is not None:
+        sub.max_price_since_alert = decision.next_max_price_since_alert
+    if decision.next_target_alert_armed is not None:
+        sub.target_alert_armed = decision.next_target_alert_armed
+
+
+def _mark_price_alert_sent(
+    sub: Subscription,
+    *,
+    triggered_price: int,
+    sent_at: datetime,
+) -> None:
+    sub.last_price_alert_price = triggered_price
+    sub.last_price_alert_at = sent_at
+    sub.max_price_since_alert = triggered_price
+    if sub.notify_on == "below_target":
+        sub.target_alert_armed = False
 
 
 async def poll_prices_job(bot: Bot) -> None:
@@ -256,6 +277,8 @@ async def _update_product_state(
                     continue
 
                 decision = evaluate_price_change(sub, price, old_price)
+                if not decision.should_send:
+                    _apply_pending_price_alert_state(sub, decision)
                 if not decision.should_send and stock_changed:
                     # Возврат в наличие — отдельный toggle у юзера
                     if user and not user.notify_back_in_stock:
@@ -263,14 +286,18 @@ async def _update_product_state(
                     decision = evaluate_stock_return(sub, in_stock, old_in_stock)
 
                 if decision.should_send:
-                    await _send_alert(
+                    sent = await _send_alert(
                         bot=bot,
                         session=session,
                         sub=sub,
                         product=db_product,
                         alert_type=decision.alert_type,
                         triggered_price=price or 0,
+                        reason=decision.reason,
+                        reference_price=decision.reference_price,
                     )
+                    if sent and decision.alert_type == "price_drop" and price is not None:
+                        _mark_price_alert_sent(sub, triggered_price=price, sent_at=now)
 
 
 async def _send_alert(
@@ -280,11 +307,22 @@ async def _send_alert(
     product: Product,
     alert_type: str,
     triggered_price: int,
-) -> None:
+    reason: str = "",
+    reference_price: int | None = None,
+) -> bool:
     """Отправить уведомление + записать в alerts_log."""
     if alert_type == "price_drop":
         price_str = _fmt_price(triggered_price)
-        lines = [f"📉 <b>{escape(product.name)}</b>", f"Цена упала до <b>{price_str}</b>"]
+        lines = [f"📉 <b>{escape(product.name)}</b>"]
+        if reason in {"new_low", "repeat_drop"} and reference_price is not None:
+            verb = "стала ещё ниже" if reason == "new_low" else "снова снизилась"
+            lines.append(f"Цена {verb}: <b>{_fmt_price(reference_price)}</b> → <b>{price_str}</b>")
+        elif reason == "target_reached":
+            lines.append(f"Цена достигла цели: <b>{price_str}</b>")
+            if sub.target_price is not None:
+                lines.append(f"Цель: <b>{_fmt_price(sub.target_price)}</b>")
+        else:
+            lines.append(f"Цена упала до <b>{price_str}</b>")
         delta_line = _price_delta_line(triggered_price, sub.added_price)
         if delta_line:
             lines.append(delta_line)
@@ -292,13 +330,13 @@ async def _send_alert(
     elif alert_type == "back_in_stock":
         text = f"✅ <b>{escape(product.name)}</b> снова в наличии"
     else:
-        return
+        return False
 
     try:
         await bot.send_message(sub.user_id, text, reply_markup=product_card_keyboard(product.id))
     except Exception as exc:
         logger.warning("alert_send_failed", user_id=sub.user_id, error=str(exc))
-        return
+        return False
 
     session.add(
         AlertLog(
@@ -308,3 +346,4 @@ async def _send_alert(
             triggered_price=triggered_price,
         )
     )
+    return True

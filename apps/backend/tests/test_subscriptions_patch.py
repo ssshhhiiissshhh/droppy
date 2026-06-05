@@ -4,7 +4,8 @@
 и валидацию notify_on.
 """
 
-from marketmon.api.routes.subscriptions import UpdateSubscriptionRequest
+from marketmon.api.routes.subscriptions import UpdateSubscriptionRequest, _reset_price_alert_state
+from marketmon.db.models import Subscription
 
 
 def test_target_price_unset_when_not_provided() -> None:
@@ -44,3 +45,21 @@ def test_target_price_negative_rejected() -> None:
 
     with pytest.raises(ValidationError):
         UpdateSubscriptionRequest(target_price=-1)
+
+
+def test_reset_price_alert_state_clears_smart_notification_state() -> None:
+    sub = Subscription(
+        user_id=1,
+        product_id=1,
+        added_price=10000,
+        last_price_alert_price=8000,
+        max_price_since_alert=9500,
+        target_alert_armed=False,
+    )
+
+    _reset_price_alert_state(sub)
+
+    assert sub.last_price_alert_price is None
+    assert sub.last_price_alert_at is None
+    assert sub.max_price_since_alert is None
+    assert sub.target_alert_armed is True

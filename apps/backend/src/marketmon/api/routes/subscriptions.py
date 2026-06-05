@@ -72,6 +72,13 @@ class UpdateSubscriptionRequest(BaseModel):
     paused: bool | None = None
 
 
+def _reset_price_alert_state(sub: Subscription) -> None:
+    sub.last_price_alert_price = None
+    sub.last_price_alert_at = None
+    sub.max_price_since_alert = None
+    sub.target_alert_armed = True
+
+
 def _legacy_article(product: Product) -> int | None:
     return int(product.external_id) if product.marketplace == "wildberries" else None
 
@@ -261,6 +268,7 @@ async def update_subscription(
     if "target_price" in fields_set:
         # Может быть int (поставить цель) или None (очистить)
         sub.target_price = payload.target_price
+        _reset_price_alert_state(sub)
         await track_event(
             session,
             event_name=EVENT_TARGET_SET,
@@ -276,6 +284,7 @@ async def update_subscription(
                 f"notify_on must be one of {sorted(ALLOWED_NOTIFY)}",
             )
         sub.notify_on = payload.notify_on
+        _reset_price_alert_state(sub)
     if "paused" in fields_set and payload.paused is not None:
         sub.paused = payload.paused
 
