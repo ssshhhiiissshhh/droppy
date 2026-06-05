@@ -107,6 +107,12 @@ class Subscription(Base):
         # 'any_drop' | 'drop_5pct' | 'drop_10pct' | 'below_target' | 'back_in_stock'
     )
     paused: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    last_price_alert_price: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_price_alert_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    max_price_since_alert: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    target_alert_armed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     added_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -133,7 +139,11 @@ class PriceHistory(Base):
 class AlertLog(Base):
     __tablename__ = "alerts_log"
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
     user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     product_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     alert_type: Mapped[str] = mapped_column(String(32), nullable=False)
