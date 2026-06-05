@@ -27,11 +27,16 @@ logger = structlog.get_logger(__name__)
 def _wb_product_hydration_needs(product: Product, history_count: int) -> tuple[bool, bool]:
     """Whether a WB product still needs image verification and full history loading."""
     details = product.price_details or {}
+    history_attempts = int(details.get("wb_history_hydration_attempts") or 0)
     needs_image = product.image_url is None or details.get("wb_image_verified") is False
-    needs_history = details.get("wb_history_hydrated") is False or (
+    needs_history = (
+        details.get("wb_history_hydrated") is False
+        and history_attempts < settings.wb_hydration_max_history_attempts
+    ) or (
         product.image_url is None
         and details.get("wb_history_hydrated") is not True
         and history_count <= 1
+        and history_attempts < settings.wb_hydration_max_history_attempts
     )
     return needs_image, needs_history
 
@@ -100,7 +105,15 @@ async def hydrate_wb_products_job() -> None:
                     if needs_image:
                         details["wb_image_verified"] = True
                     if needs_history:
-                        details["wb_history_hydrated"] = True
+                        history_attempts = int(details.get("wb_history_hydration_attempts") or 0)
+                        if history:
+                            details["wb_history_hydrated"] = True
+                        else:
+                            history_attempts += 1
+                            details["wb_history_hydration_attempts"] = history_attempts
+                            details["wb_history_hydrated"] = (
+                                history_attempts >= settings.wb_hydration_max_history_attempts
+                            )
                     product.price_details = details
     except WBUnavailableError as exc:
         logger.warning("wb_hydration_unavailable", error=str(exc))
