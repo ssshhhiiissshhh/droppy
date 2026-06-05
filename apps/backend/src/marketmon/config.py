@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     wb_batch_size: int = 100
     wb_hydration_batch_size: int = 5
     wb_hydration_interval_minutes: int = 30
+    wb_hydration_max_history_attempts: int = 3
     wb_request_delay_seconds: float = 2.5
     wb_transient_retries: int = 2
     run_scheduler_in_backend: bool = True

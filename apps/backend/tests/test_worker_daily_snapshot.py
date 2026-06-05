@@ -132,6 +132,24 @@ def test_hydrated_product_does_not_request_hydration() -> None:
     assert _wb_product_hydration_needs(product, history_count=20) == (False, False)
 
 
+def test_history_hydration_stops_after_max_attempts(monkeypatch) -> None:
+    monkeypatch.setattr("marketmon.worker.jobs.settings.wb_hydration_max_history_attempts", 3)
+    product = Product(
+        id=12345,
+        marketplace="wildberries",
+        external_id="12345",
+        name="Test",
+        image_url="https://basket-01.wbbasket.ru/verified.webp",
+        price_details={
+            "wb_image_verified": True,
+            "wb_history_hydrated": False,
+            "wb_history_hydration_attempts": 3,
+        },
+    )
+
+    assert _wb_product_hydration_needs(product, history_count=1) == (False, False)
+
+
 def test_null_image_product_requests_hydration() -> None:
     product = Product(
         id=12345,
