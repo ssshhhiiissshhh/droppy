@@ -32,7 +32,7 @@ from marketmon.services.ozon_checks import (
     consume_ozon_check,
     has_ozon_checks,
 )
-from marketmon.wb import WBClient, WBUnavailableError
+from marketmon.wb import WBClient, WBUnavailableError, image_url_for_article
 from marketmon.wb.parser import extract_articles_from_input, extract_basket_share_id_from_input
 
 router = Router(name="add_product")
@@ -167,12 +167,17 @@ async def _handle_wb_bulk_import(message: Message, user_id: int, articles: list[
             if card is None:
                 continue
 
+            card = replace(card, image_url=image_url_for_article(article))
             product = await products_svc.upsert_product(
                 session,
                 card,
                 marketplace="wildberries",
                 external_id=str(article),
                 canonical_url=f"https://www.wildberries.ru/catalog/{article}/detail.aspx",
+                price_details={
+                    "wb_image_verified": False,
+                    "wb_history_hydrated": False,
+                },
             )
             await products_svc.insert_current_price_snapshot(
                 session,

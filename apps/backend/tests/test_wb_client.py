@@ -4,7 +4,12 @@ from unittest.mock import patch
 
 import pytest
 
-from marketmon.wb.client import WBClient, WBUnavailableError, _basket_for_article
+from marketmon.wb.client import (
+    WBClient,
+    WBUnavailableError,
+    _basket_for_article,
+    image_url_for_article,
+)
 
 
 def test_parse_v4_card_with_product_price() -> None:
@@ -123,6 +128,13 @@ def test_basket_returns_vol_and_part() -> None:
     vol, part, _ = _basket_for_article(544988575)
     assert vol == 5449
     assert part == 544988
+
+
+def test_image_url_for_article_uses_basket_path() -> None:
+    assert (
+        image_url_for_article(544988575)
+        == "https://basket-28.wbbasket.ru/vol5449/part544988/544988575/images/c516x688/1.webp"
+    )
 
 
 @pytest.mark.asyncio

@@ -137,6 +137,12 @@ def _basket_for_article(article: int) -> tuple[int, int, int]:
     return vol, part, max(extrapolated, 60)
 
 
+def image_url_for_article(article: int) -> str:
+    """Быстро построить вероятный URL первой картинки товара."""
+    vol, part, basket = _basket_for_article(article)
+    return IMAGE_URL_TEMPLATE.format(basket=basket, vol=vol, part=part, article=article)
+
+
 class WBClient:
     """Тонкая обёртка над публичными endpoints WB."""
 

@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from marketmon.db.models import Base, PriceHistory, Product
-from marketmon.worker.jobs import _has_history_point_within
+from marketmon.worker.jobs import _has_history_point_within, _wb_product_hydration_needs
 
 
 @pytest.fixture
@@ -104,3 +104,42 @@ async def test_exact_boundary(session) -> None:
     await session.commit()
     has = await _has_history_point_within(session, 12345, now, timedelta(hours=24))
     assert has is True
+
+
+def test_bulk_product_flags_request_hydration() -> None:
+    product = Product(
+        id=12345,
+        marketplace="wildberries",
+        external_id="12345",
+        name="Test",
+        image_url="https://basket-01.wbbasket.ru/guess.webp",
+        price_details={"wb_image_verified": False, "wb_history_hydrated": False},
+    )
+
+    assert _wb_product_hydration_needs(product, history_count=1) == (True, True)
+
+
+def test_hydrated_product_does_not_request_hydration() -> None:
+    product = Product(
+        id=12345,
+        marketplace="wildberries",
+        external_id="12345",
+        name="Test",
+        image_url="https://basket-01.wbbasket.ru/verified.webp",
+        price_details={"wb_image_verified": True, "wb_history_hydrated": True},
+    )
+
+    assert _wb_product_hydration_needs(product, history_count=20) == (False, False)
+
+
+def test_null_image_product_requests_hydration() -> None:
+    product = Product(
+        id=12345,
+        marketplace="wildberries",
+        external_id="12345",
+        name="Test",
+        image_url=None,
+        price_details={},
+    )
+
+    assert _wb_product_hydration_needs(product, history_count=1) == (True, True)
