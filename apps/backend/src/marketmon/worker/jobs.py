@@ -7,6 +7,7 @@ import structlog
 from aiogram import Bot
 from sqlalchemy import select
 
+from marketmon.bot.keyboards import product_card_keyboard
 from marketmon.config import settings
 from marketmon.db.models import AlertLog, PriceHistory, Product, Subscription, User
 from marketmon.db.session import get_session
@@ -34,6 +35,26 @@ async def _has_history_point_within(
         .limit(1)
     )
     return (await session.execute(stmt)).first() is not None
+
+
+def _fmt_price(kop: int) -> str:
+    return f"{kop / 100:,.0f} ₽".replace(",", " ")
+
+
+def _price_delta_line(current_price: int, added_price: int) -> str:
+    """Relative price change from the user's subscription price."""
+    if added_price <= 0:
+        return ""
+
+    diff = current_price - added_price
+    pct = (abs(diff) * 100 + added_price // 2) // added_price
+    if diff == 0:
+        return "От цены добавления: без изменений"
+
+    abs_diff_str = _fmt_price(abs(diff))
+    if diff < 0:
+        return f"От цены добавления: дешевле на <b>{abs_diff_str} (−{pct}%)</b>"
+    return f"От цены добавления: дороже на <b>{abs_diff_str} (+{pct}%)</b>"
 
 
 async def poll_prices_job(bot: Bot) -> None:
@@ -262,15 +283,19 @@ async def _send_alert(
 ) -> None:
     """Отправить уведомление + записать в alerts_log."""
     if alert_type == "price_drop":
-        price_str = f"{triggered_price / 100:,.0f} ₽".replace(",", " ")
-        text = f"📉 <b>{escape(product.name)}</b>\nЦена упала до <b>{price_str}</b>"
+        price_str = _fmt_price(triggered_price)
+        lines = [f"📉 <b>{escape(product.name)}</b>", f"Цена упала до <b>{price_str}</b>"]
+        delta_line = _price_delta_line(triggered_price, sub.added_price)
+        if delta_line:
+            lines.append(delta_line)
+        text = "\n".join(lines)
     elif alert_type == "back_in_stock":
         text = f"✅ <b>{escape(product.name)}</b> снова в наличии"
     else:
         return
 
     try:
-        await bot.send_message(sub.user_id, text)
+        await bot.send_message(sub.user_id, text, reply_markup=product_card_keyboard(product.id))
     except Exception as exc:
         logger.warning("alert_send_failed", user_id=sub.user_id, error=str(exc))
         return

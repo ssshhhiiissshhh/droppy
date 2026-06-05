@@ -26,6 +26,25 @@ def _miniapp_url(path: str = "") -> str:
     return f"{(settings.miniapp_url or '').rstrip('/')}/{path.lstrip('/')}"
 
 
+def product_card_keyboard(
+    product_id: int,
+    text: str = "Открыть карточку в Droppy",
+) -> InlineKeyboardMarkup | None:
+    """Inline-кнопка для перехода к карточке товара в Mini App."""
+    if not settings.miniapp_url:
+        return None
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=text,
+                    web_app=WebAppInfo(url=_miniapp_url(f"/products/{product_id}")),
+                )
+            ]
+        ]
+    )
+
+
 def main_menu_keyboard() -> InlineKeyboardMarkup:
     """Основные действия бота: открыть Mini App и показать список товаров."""
     rows: list[list[InlineKeyboardButton]] = []
@@ -45,15 +64,9 @@ def main_menu_keyboard() -> InlineKeyboardMarkup:
 def product_added_keyboard(product_id: int) -> InlineKeyboardMarkup:
     """Действия после успешного добавления товара."""
     rows: list[list[InlineKeyboardButton]] = []
-    if settings.miniapp_url:
-        rows.append(
-            [
-                InlineKeyboardButton(
-                    text="Открыть карточку в Droppy",
-                    web_app=WebAppInfo(url=_miniapp_url(f"/products/{product_id}")),
-                )
-            ]
-        )
+    card_keyboard = product_card_keyboard(product_id)
+    if card_keyboard is not None:
+        rows.extend(card_keyboard.inline_keyboard)
     rows.append(
         [
             InlineKeyboardButton(text="Мои товары", callback_data=SHOW_LIST_CALLBACK),
