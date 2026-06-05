@@ -10,6 +10,19 @@ _WB_URL_RE = re.compile(
     r"https?://(?:www\.|m\.)?wildberries\.ru/catalog/(\d+)",
     re.IGNORECASE,
 )
+_WB_URL_NO_SCHEME_RE = re.compile(
+    r"(?:^|\s)(?:www\.|m\.)?wildberries\.ru/catalog/(\d+)",
+    re.IGNORECASE,
+)
+_WB_URL_ANY_RE = re.compile(
+    r"(?<![\w.-])(?:https?://)?(?:www\.|m\.)?wildberries\.ru/catalog/(\d+)",
+    re.IGNORECASE,
+)
+_WB_BASKET_SHARE_RE = re.compile(
+    r"(?:https?://)?(?:www\.|m\.)?wildberries\.ru/basket\?"
+    r"(?=[^\s]*\bshareId=)(?:[^\s#]+)",
+    re.IGNORECASE,
+)
 _PURE_ARTICLE_RE = re.compile(r"^\d{4,12}$")
 _ONLY_DIGITS_AND_SEPARATORS_RE = re.compile(r"^[\d\s#№-]+$")
 
@@ -39,15 +52,40 @@ def extract_article_from_input(text: str) -> int | None:
         return int(match.group(1))
 
     # Хост без схемы (на случай "wildberries.ru/catalog/123/..." без http)
-    no_scheme_match = re.search(
-        r"(?:^|\s)(?:www\.|m\.)?wildberries\.ru/catalog/(\d+)",
-        text,
-        re.IGNORECASE,
-    )
+    no_scheme_match = _WB_URL_NO_SCHEME_RE.search(text)
     if no_scheme_match:
         return int(no_scheme_match.group(1))
 
     return None
+
+
+def extract_articles_from_input(text: str) -> list[int]:
+    """Вернуть все WB-артикулы из текста со списком ссылок, сохраняя порядок."""
+    if not text:
+        return []
+
+    seen: set[int] = set()
+    articles: list[int] = []
+    for match in _WB_URL_ANY_RE.finditer(text):
+        article = int(match.group(1))
+        if article in seen:
+            continue
+        seen.add(article)
+        articles.append(article)
+    return articles
+
+
+def extract_basket_share_id_from_input(text: str) -> str | None:
+    """Найти shareId из ссылки на расшаренную корзину WB."""
+    if not text:
+        return None
+
+    match = _WB_BASKET_SHARE_RE.search(text)
+    if not match:
+        return None
+
+    share_id_match = re.search(r"(?:^|[?&])shareId=([A-Za-z0-9_-]+)", match.group(0))
+    return share_id_match.group(1) if share_id_match else None
 
 
 def should_explain_unrecognized_product_input(text: str) -> bool:

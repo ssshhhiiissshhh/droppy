@@ -4,6 +4,8 @@ import pytest
 
 from marketmon.wb.parser import (
     extract_article_from_input,
+    extract_articles_from_input,
+    extract_basket_share_id_from_input,
     should_explain_unrecognized_product_input,
 )
 
@@ -68,6 +70,37 @@ def test_extracts_article(text: str, expected: int) -> None:
 )
 def test_rejects_garbage(text: str) -> None:
     assert extract_article_from_input(text) is None
+
+
+def test_extracts_multiple_articles_preserving_order_and_deduping() -> None:
+    text = (
+        "Шейвер\n"
+        "https://www.wildberries.ru/catalog/261828628/detail.aspx\n\n"
+        "Смартфон\n"
+        "www.wildberries.ru/catalog/781833958/detail.aspx?targetUrl=BP\n\n"
+        "Дубль\n"
+        "https://m.wildberries.ru/catalog/261828628/detail.aspx?size=1\n\n"
+        "Консоль\n"
+        "https://www.wildberries.ru/catalog/716777547/detail.aspx"
+    )
+
+    assert extract_articles_from_input(text) == [261828628, 781833958, 716777547]
+
+
+def test_extracts_no_bulk_articles_from_pure_article() -> None:
+    assert extract_articles_from_input("153631736") == []
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("https://www.wildberries.ru/basket?shareId=tfsrvhumr5", "tfsrvhumr5"),
+        ("wildberries.ru/basket?foo=1&shareId=abc_DEF-123", "abc_DEF-123"),
+        ("https://www.wildberries.ru/catalog/153631736/detail.aspx", None),
+    ],
+)
+def test_extracts_basket_share_id(text: str, expected: str | None) -> None:
+    assert extract_basket_share_id_from_input(text) == expected
 
 
 @pytest.mark.parametrize(
