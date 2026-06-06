@@ -71,6 +71,7 @@ services:
       BOT_TOKEN: ${BOT_TOKEN}
       BOT_PROXY: ${BOT_PROXY:-}
       DATABASE_URL: postgresql+asyncpg://droppy:${POSTGRES_PASSWORD}@postgres:5432/droppy
+      MINIAPP_URL: ${MINIAPP_URL:-}
       ENV: prod
       SENTRY_DSN: ${SENTRY_DSN:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
