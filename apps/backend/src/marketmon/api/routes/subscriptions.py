@@ -198,6 +198,9 @@ async def add_subscription(
             session,
             sku=external_id,
             canonical_url=f"https://www.ozon.ru/product/{external_id}/",
+            title=item.title,
+            image_url=item.image_url,
+            price_details=item.price_details,
             price=item.price,
             in_stock=item.in_stock,
         )

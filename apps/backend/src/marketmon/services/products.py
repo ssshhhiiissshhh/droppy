@@ -64,20 +64,23 @@ async def upsert_ozon_product(
     sku: str,
     canonical_url: str,
     name_hint: str | None = None,
+    title: str | None = None,
+    image_url: str | None = None,
+    price_details: dict | None = None,
     price: int | None,
     in_stock: bool,
 ) -> Product:
-    """Create or refresh an Ozon product using ImPrice's price-only response."""
+    """Create or refresh an Ozon product from the selected price source."""
     now = datetime.now(UTC)
-    name = normalize_ozon_name_hint(name_hint, sku)
+    name = normalize_ozon_name_hint(title or name_hint, sku)
     stmt = insert(Product).values(
         marketplace="ozon",
         external_id=sku,
         canonical_url=canonical_url,
-        price_details={"source": "imprice", "price_kind": "final_green"},
+        price_details=price_details or {"source": "unknown"},
         name=name,
         brand=None,
-        image_url=None,
+        image_url=image_url,
         last_price=price,
         last_in_stock=in_stock,
         last_checked_at=now,
@@ -87,7 +90,8 @@ async def upsert_ozon_product(
         set_={
             "canonical_url": stmt.excluded.canonical_url,
             "price_details": stmt.excluded.price_details,
-            "name": stmt.excluded.name if name_hint else Product.name,
+            "name": stmt.excluded.name if title or name_hint else Product.name,
+            "image_url": func.coalesce(stmt.excluded.image_url, Product.image_url),
             "last_price": func.coalesce(stmt.excluded.last_price, Product.last_price),
             "last_in_stock": in_stock,
             "last_checked_at": now,

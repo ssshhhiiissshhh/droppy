@@ -54,9 +54,12 @@ class Settings(BaseSettings):
     run_scheduler_in_backend: bool = True
     worker_heartbeat_seconds: int = 3600
 
-    # Ozon via ImPrice. Polling is opt-in because every SKU consumes a paid check.
+    # Ozon. Storefront probing is best-effort; ImPrice remains the paid fallback.
     imprice_cabinet_id: str | None = None
     imprice_api_key: SecretStr | None = None
+    ozon_storefront_enabled: bool = True
+    ozon_storefront_timeout_seconds: float = 15.0
+    ozon_storefront_impersonate: str = "chrome"
     ozon_poll_enabled: bool = False
     ozon_batch_size: int = 20
     ozon_request_delay_seconds: float = 0.5

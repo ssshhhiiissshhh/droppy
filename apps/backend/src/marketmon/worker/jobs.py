@@ -287,6 +287,9 @@ async def _poll_ozon_prices(bot: Bot) -> None:
             product=product,
             price=item.price,
             in_stock=item.in_stock,
+            title=item.title,
+            image_url=item.image_url,
+            price_details=item.price_details,
             bill_ozon_subscriptions=True,
         )
 
@@ -299,6 +302,9 @@ async def _update_product_state(
     product: Product,
     price: int | None,
     in_stock: bool,
+    title: str | None = None,
+    image_url: str | None = None,
+    price_details: dict | None = None,
     bill_ozon_subscriptions: bool = False,
 ) -> None:
     """Persist one marketplace snapshot and send relevant alerts."""
@@ -325,6 +331,12 @@ async def _update_product_state(
         # Сохраняем последнюю известную цену — не затираем None'ом при исчезновении.
         if price is not None:
             db_product.last_price = price
+        if title:
+            db_product.name = title
+        if image_url:
+            db_product.image_url = image_url
+        if price_details:
+            db_product.price_details = price_details
         db_product.last_in_stock = in_stock
         db_product.last_checked_at = now
 

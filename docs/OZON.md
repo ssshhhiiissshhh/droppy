@@ -1,6 +1,6 @@
 # Ozon monitoring: implementation boundary
 
-Checked on 2026-06-02.
+Checked on 2026-06-10.
 
 ## Confirmed facts
 
@@ -8,11 +8,14 @@ Checked on 2026-06-02.
 - A live `POST https://api-seller.ozon.ru/v5/product/info/prices` request without
   seller credentials returns HTTP 401:
   `Client-Id and Api-Key headers are required`.
-- The public product page and the storefront JSON endpoint return HTTP 403 with
-  an Ozon anti-bot incident ID for server-side requests from the current
-  development network:
+- Plain `httpx` requests to the public product page and storefront JSON endpoint
+  return HTTP 403 with an Ozon anti-bot incident ID after redirect from the
+  current development network:
   - `https://www.ozon.ru/product/<sku>/`
   - `https://api.ozon.ru/composer-api.bx/page/json/v2?url=/product/<sku>`
+- `curl_cffi` with browser impersonation can currently read Ozon storefront JSON
+  for a small tested SKU set. Useful fields are nested in `widgetStates`: title,
+  cover image, availability, Ozon Card price, regular price and original price.
 - Ozon publishes legal documents under <https://docs.ozon.ru/legal/>. Direct
   access from the current development network loops through anti-bot redirects,
   so the full current terms could not be reviewed reliably from this
@@ -20,20 +23,25 @@ Checked on 2026-06-02.
 
 ## Product decision
 
-Droppy must not bypass Ozon access controls. The storefront JSON endpoint is not
-an approved production integration merely because it can sometimes be called
-from a browser or another IP address.
+Droppy must not bypass Ozon access controls. The storefront JSON endpoint is an
+undocumented internal surface and remains operationally risky even when it can
+currently be called with a browser-like transport.
 
-For the initial spike, Droppy uses the external ImPrice parser API documented at
-<https://docs.google.com/document/d/1TwVeJRDhjR6Q2qhDyjSU-2Sj55rtk4QIL18Nx2zOd7w/edit>.
-The adapter remains optional and polling is disabled by default because each
-SKU consumes one paid check.
+Droppy tries the storefront JSON source first because it provides richer product
+card data. The external ImPrice parser API remains a fallback source documented
+at <https://docs.google.com/document/d/1TwVeJRDhjR6Q2qhDyjSU-2Sj55rtk4QIL18Nx2zOd7w/edit>.
+Polling is still disabled by default because Ozon monitoring consumes paid
+checks and storefront access may fail or be blocked.
 
-ImPrice provides the final green storefront price and product status. It does
-not currently provide title, image URL, brand or a separate Ozon Card price.
-Droppy uses the title included in a mobile Ozon share message when available,
-falls back to the readable slug from the product URL, and starts price history
-from the first check.
+Storefront JSON provides title, image URL, buyer-facing availability, regular
+price, original price and Ozon Card price. Droppy stores Ozon Card price as the
+main tracked price when it is present, because it is the lowest buyer-facing
+price shown in the storefront. The regular price and original price are stored
+in `Product.price_details`. ImPrice provides only the final green storefront
+price and product status.
+
+Neither source provides Ozon historical prices. Droppy starts Ozon price history
+from the first successful check and then appends its own snapshots.
 
 Seller API is not a substitute: it requires a seller account and does not solve
 monitoring arbitrary products selected by buyers.
@@ -46,8 +54,12 @@ monitoring arbitrary products selected by buyers.
 - Long Ozon product URLs are recognized. Bare numeric input remains WB for
   backwards compatibility.
 - Ozon short links (`ozon.ru/t/...`) are resolved through one request to the
-  public share redirect endpoint. Droppy does not follow the redirect or fetch
-  the protected storefront page, and accepts only an Ozon product URL target.
+  public share redirect endpoint. Droppy does not follow the redirect for short
+  link resolution and accepts only an Ozon product URL target.
+- Product card hydration uses Ozon storefront JSON through `curl_cffi` browser
+  impersonation when `OZON_STOREFRONT_ENABLED=true`.
+- If storefront hydration fails for a SKU, `OzonClient` falls back to ImPrice
+  when credentials are configured.
 - The worker polls WB and Ozon once per day at `PRICE_POLL_HOUR_UTC`.
 - The worker polls Ozon only when `OZON_POLL_ENABLED=true`.
 
@@ -83,12 +95,12 @@ monitoring arbitrary products selected by buyers.
 
 ## Next adapter contract
 
-The selected Ozon source must provide:
+The selected Ozon source should provide:
 
 - SKU or another stable external ID;
 - canonical product URL;
 - title, brand and image URL;
-- regular buyer-facing price in kopecks;
-- Ozon Card price separately when available;
+- Ozon Card price in kopecks when available;
+- regular buyer-facing price in kopecks separately;
 - availability and the region used for the check;
 - documented rate limits and allowed caching period.
