@@ -59,22 +59,7 @@ async def test_ozon_worker_fetches_and_bills_only_funded_active_products(monkeyp
 
         async def fetch_prices(self, skus: list[str]) -> list[OzonPriceInfo]:
             fetched_skus.extend(skus)
-            return [
-                OzonPriceInfo(
-                    sku="sku-funded",
-                    price=9000,
-                    in_stock=True,
-                    title="Fresh Ozon title",
-                    image_url="https://ir-5.ozone.ru/s3/product.jpg",
-                    source="ozon_storefront",
-                    price_details={
-                        "source": "ozon_storefront",
-                        "price_kind": "card_price",
-                        "card_price": 9000,
-                        "regular_price": 10000,
-                    },
-                )
-            ]
+            return [OzonPriceInfo(sku="sku-funded", price=10000, in_stock=True)]
 
     monkeypatch.setattr(jobs, "get_session", test_session)
     monkeypatch.setattr(jobs, "OzonClient", FakeOzonClient)
@@ -90,11 +75,7 @@ async def test_ozon_worker_fetches_and_bills_only_funded_active_products(monkeyp
     assert fetched_skus == ["sku-funded"]
     assert funded_user is not None and funded_user.ozon_checks_balance == 1
     assert empty_user is not None and empty_user.ozon_checks_balance == 0
-    assert funded_product is not None and funded_product.last_price == 9000
-    assert funded_product.name == "Fresh Ozon title"
-    assert funded_product.image_url == "https://ir-5.ozone.ru/s3/product.jpg"
-    assert funded_product.price_details["source"] == "ozon_storefront"
-    assert funded_product.price_details["price_kind"] == "card_price"
+    assert funded_product is not None and funded_product.last_price == 10000
     assert funded_product.last_checked_at is not None
     assert empty_product is not None and empty_product.last_checked_at is None
 

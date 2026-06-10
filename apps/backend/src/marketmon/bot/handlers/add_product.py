@@ -365,9 +365,6 @@ async def handle_text(message: Message) -> None:
                 sku=ref.external_id,
                 canonical_url=ref.canonical_url,
                 name_hint=ref.name_hint,
-                title=item.title,
-                image_url=item.image_url,
-                price_details=item.price_details,
                 price=item.price,
                 in_stock=item.in_stock,
             )
