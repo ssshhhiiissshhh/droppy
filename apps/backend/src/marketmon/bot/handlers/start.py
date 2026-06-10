@@ -17,6 +17,7 @@ router = Router(name="start")
 WELCOME_TEXT = (
     "👋 Привет! Я Droppy — слежу за ценами на Wildberries и Ozon.\n\n"
     "Пришли ссылку на товар. Для Wildberries также подойдёт чистый артикул.\n\n"
+    "Канал с обновлениями и находками: https://t.me/DROPPY_WB_OZON\n\n"
     "Команды:\n"
     "• /list — твои подписки\n"
     "• /ozon — баланс и пакеты проверок Ozon\n"
