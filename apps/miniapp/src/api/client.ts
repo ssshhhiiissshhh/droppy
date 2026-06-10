@@ -1,4 +1,5 @@
 import { getDevUserId, getInitData, isInTelegram } from "@/lib/telegram";
+import { trackGoal } from "@/lib/yandexMetrika";
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 
@@ -96,21 +97,30 @@ export interface MeData {
 export const api = {
   getDashboard: () => request<DashboardData>("/dashboard"),
   listSubscriptions: () => request<SubscriptionItem[]>("/subscriptions"),
-  addSubscription: (article: number) =>
-    request<SubscriptionItem>("/subscriptions", {
+  addSubscription: async (article: number) => {
+    const subscription = await request<SubscriptionItem>("/subscriptions", {
       method: "POST",
       body: JSON.stringify({ article }),
-    }),
+    });
+    trackGoal("product_add");
+    return subscription;
+  },
   deleteSubscription: (productId: number) =>
-    request<void>(`/subscriptions/${productId}`, { method: "DELETE" }),
-  updateSubscription: (
+    request<void>(`/subscriptions/${productId}`, { method: "DELETE" }).then((result) => {
+      trackGoal("product_delete");
+      return result;
+    }),
+  updateSubscription: async (
     productId: number,
     patch: { target_price?: number | null; notify_on?: string; paused?: boolean },
-  ) =>
-    request<SubscriptionItem>(`/subscriptions/${productId}`, {
+  ) => {
+    const subscription = await request<SubscriptionItem>(`/subscriptions/${productId}`, {
       method: "PATCH",
       body: JSON.stringify(patch),
-    }),
+    });
+    if ("target_price" in patch) trackGoal("target_set");
+    return subscription;
+  },
   getProductHistory: (productId: number, rangeDays = 90) =>
     request<PricePoint[]>(`/products/${productId}/history?range_days=${rangeDays}`),
   getMe: () => request<MeData>("/me"),
