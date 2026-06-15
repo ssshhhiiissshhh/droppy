@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from marketmon.config import settings
-from marketmon.db.models import AlertLog, Base, Product, Subscription, User
+from marketmon.db.models import AlertLog, Base, PriceHistory, Product, Subscription, User
 from marketmon.worker import jobs
 from marketmon.worker.jobs import _send_alert
 
@@ -198,5 +198,93 @@ async def test_worker_persists_smart_alert_state_for_repeat_drops(monkeypatch) -
     assert len(alerts) == 2
     assert bot.send_message.await_count == 2
     assert "Цена снова снизилась" in bot.send_message.await_args.args[1]
+
+    await engine.dispose()
+
+
+async def test_wb_missing_card_marks_out_of_stock_and_return_sends_alert(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "miniapp_url", "https://droppy.example/app")
+    monkeypatch.setattr(settings, "wb_batch_size", 10)
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    Session = async_sessionmaker(engine, expire_on_commit=False)
+
+    async with Session() as session:
+        session.add_all(
+            [
+                User(telegram_id=1001, notify_back_in_stock=True),
+                Product(
+                    id=321,
+                    marketplace="wildberries",
+                    external_id="123",
+                    name="iPhone",
+                    last_price=100000,
+                    last_in_stock=True,
+                ),
+                Subscription(
+                    user_id=1001,
+                    product_id=321,
+                    added_price=100000,
+                    notify_on="any_drop",
+                ),
+            ]
+        )
+        await session.commit()
+
+    @asynccontextmanager
+    async def test_session():
+        async with Session() as session:
+            yield session
+            await session.commit()
+
+    responses = [
+        [],
+        [SimpleNamespace(article=123, price=100000, in_stock=True)],
+    ]
+
+    class FakeWBClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return None
+
+        async def fetch_cards(self, articles):
+            assert articles == [123]
+            return responses.pop(0)
+
+    monkeypatch.setattr(jobs, "get_session", test_session)
+    monkeypatch.setattr(jobs, "WBClient", FakeWBClient)
+    bot = SimpleNamespace(send_message=AsyncMock())
+
+    await jobs._poll_wb_prices(bot)
+
+    async with Session() as session:
+        product = await session.get(Product, 321)
+        history = (await session.execute(select(PriceHistory))).scalars().all()
+    assert product is not None
+    assert product.last_price == 100000
+    assert product.last_in_stock is False
+    assert history == []
+    bot.send_message.assert_not_awaited()
+
+    await jobs._poll_wb_prices(bot)
+
+    async with Session() as session:
+        product = await session.get(Product, 321)
+        history = (await session.execute(select(PriceHistory))).scalars().all()
+        alerts = (await session.execute(select(AlertLog))).scalars().all()
+
+    assert product is not None
+    assert product.last_price == 100000
+    assert product.last_in_stock is True
+    assert len(history) == 1
+    assert history[0].price == 100000
+    assert history[0].in_stock is True
+    assert len(alerts) == 1
+    assert alerts[0].alert_type == "back_in_stock"
+    bot.send_message.assert_awaited_once()
+    assert "снова в наличии" in bot.send_message.await_args.args[1]
 
     await engine.dispose()

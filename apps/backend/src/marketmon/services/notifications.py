@@ -244,8 +244,6 @@ def evaluate_stock_return(
     old_in_stock: bool | None,
 ) -> AlertDecision:
     """Решить, посылать ли алёрт о возвращении в наличие."""
-    if subscription.notify_on != "back_in_stock":
-        return AlertDecision(False, "")
     if old_in_stock is False and new_in_stock is True:
         return AlertDecision(True, "back_in_stock")
     return AlertDecision(False, "")
