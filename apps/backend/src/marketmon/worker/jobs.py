@@ -137,6 +137,23 @@ async def _has_history_point_within(
     return (await session.execute(stmt)).first() is not None
 
 
+async def _next_history_observed_at(session, product_id: int, observed_at: datetime) -> datetime:
+    """Pick a unique price_history timestamp for this product."""
+    candidate = observed_at
+    while (
+        await session.execute(
+            select(PriceHistory.observed_at)
+            .where(
+                PriceHistory.product_id == product_id,
+                PriceHistory.observed_at == candidate,
+            )
+            .limit(1)
+        )
+    ).first() is not None:
+        candidate += timedelta(microseconds=1)
+    return candidate
+
+
 def _fmt_price(kop: int) -> str:
     return f"{kop / 100:,.0f} ₽".replace(",", " ")
 
@@ -230,6 +247,12 @@ async def _poll_wb_prices(bot: Bot) -> None:
     for product in stale:
         card = cards_by_article.get(int(product.external_id))
         if card is None:
+            await _update_product_state(
+                bot=bot,
+                product=product,
+                price=None,
+                in_stock=False,
+            )
             continue
         await _update_product_state(
             bot=bot,
@@ -342,7 +365,7 @@ async def _update_product_state(
             session.add(
                 PriceHistory(
                     product_id=product.id,
-                    observed_at=now,
+                    observed_at=await _next_history_observed_at(session, product.id, now),
                     price=price,
                     in_stock=in_stock,
                 )

@@ -170,6 +170,11 @@ def test_back_in_stock_fires_on_transition() -> None:
     assert evaluate_stock_return(sub, new_in_stock=True, old_in_stock=False).should_send
 
 
-def test_back_in_stock_silent_for_wrong_rule() -> None:
+def test_back_in_stock_ignores_price_rule() -> None:
     sub = _make_sub("any_drop")
-    assert not evaluate_stock_return(sub, new_in_stock=True, old_in_stock=False).should_send
+    assert evaluate_stock_return(sub, new_in_stock=True, old_in_stock=False).should_send
+
+
+def test_back_in_stock_silent_without_transition() -> None:
+    sub = _make_sub("any_drop")
+    assert not evaluate_stock_return(sub, new_in_stock=True, old_in_stock=True).should_send
