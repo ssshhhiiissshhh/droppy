@@ -48,7 +48,7 @@ jobs:
       run:
         working-directory: apps/backend
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v8.1.0
         with:
           python-version: "3.12"
@@ -112,7 +112,7 @@ jobs:
       run:
         working-directory: apps/miniapp
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v6
         with:
           node-version: "22"
@@ -134,7 +134,7 @@ jobs:
   verify-infra:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Validate Docker Compose
         env:
           API_DOMAIN: example.com
